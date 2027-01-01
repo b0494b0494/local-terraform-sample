@@ -48,6 +48,37 @@ resource "kubernetes_deployment" "app" {
           run_as_user     = 1000
         }
 
+        dynamic "init_container" {
+          for_each = var.run_migration ? [1] : []
+          content {
+            name              = "migrate-database"
+            image             = var.image
+            image_pull_policy = "IfNotPresent"
+            command           = ["python", "migration.py"]
+
+            dynamic "env" {
+              for_each = var.env
+              content {
+                name  = env.key
+                value = env.value
+              }
+            }
+
+            dynamic "env" {
+              for_each = var.secret_env
+              content {
+                name = env.key
+                value_from {
+                  secret_key_ref {
+                    name = env.value.name
+                    key  = env.value.key
+                  }
+                }
+              }
+            }
+          }
+        }
+
         container {
           name  = var.app_name
           image = var.image
@@ -96,12 +127,23 @@ resource "kubernetes_deployment" "app" {
             }
           }
 
-          env {
-            name = "JWT_SECRET"
-            value_from {
-              secret_key_ref {
-                name = var.secret_name
-                key  = "jwt_secret"
+          dynamic "env" {
+            for_each = var.env
+            content {
+              name  = env.key
+              value = env.value
+            }
+          }
+
+          dynamic "env" {
+            for_each = var.secret_env
+            content {
+              name = env.key
+              value_from {
+                secret_key_ref {
+                  name = env.value.name
+                  key  = env.value.key
+                }
               }
             }
           }

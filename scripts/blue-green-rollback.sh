@@ -43,7 +43,9 @@ fi
 
 # Apply terraform with rollback environment
 echo "Rolling back to $ROLLBACK_ENV environment..."
-terraform apply -var="active_environment=$ROLLBACK_ENV" -auto-approve
+terraform apply -var="enable_blue_green=true" -var="active_environment=$ROLLBACK_ENV" -auto-approve
+# Persist the choice (gitignored) so that a later plain "terraform apply" keeps it
+printf 'enable_blue_green  = true\nactive_environment = "%s"\n' "$ROLLBACK_ENV" > blue-green.auto.tfvars
 cd ..
 
 echo ""

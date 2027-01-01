@@ -44,7 +44,9 @@ fi
 
 # Apply terraform with new active environment
 echo "Updating active environment to $NEW_ENV..."
-terraform apply -var="active_environment=$NEW_ENV" -auto-approve
+terraform apply -var="enable_blue_green=true" -var="active_environment=$NEW_ENV" -auto-approve
+# Persist the choice (gitignored) so that a later plain "terraform apply" keeps it
+printf 'enable_blue_green  = true\nactive_environment = "%s"\n' "$NEW_ENV" > blue-green.auto.tfvars
 cd ..
 
 echo ""

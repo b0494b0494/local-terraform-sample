@@ -13,7 +13,7 @@ resource "kubernetes_job" "cleanup_logs" {
     name      = "${var.app_name}-cleanup-logs"
     namespace = kubernetes_namespace.sample_app.metadata[0].name
     labels = {
-      app      = var.app_name
+      app      = "${var.app_name}-job" # must not match the Service selector
       env      = var.environment
       job-type = "cleanup"
     }
@@ -26,7 +26,7 @@ resource "kubernetes_job" "cleanup_logs" {
     template {
       metadata {
         labels = {
-          app      = var.app_name
+          app      = "${var.app_name}-job" # must not match the Service selector
           env      = var.environment
           job-type = "cleanup"
         }
@@ -81,7 +81,7 @@ resource "kubernetes_cron_job_v1" "daily_log_rotation" {
     name      = "${var.app_name}-daily-log-rotation"
     namespace = kubernetes_namespace.sample_app.metadata[0].name
     labels = {
-      app      = var.app_name
+      app      = "${var.app_name}-job" # must not match the Service selector
       env      = var.environment
       job-type = "maintenance"
     }
@@ -106,7 +106,7 @@ resource "kubernetes_cron_job_v1" "daily_log_rotation" {
     job_template {
       metadata {
         labels = {
-          app      = var.app_name
+          app      = "${var.app_name}-job" # must not match the Service selector
           env      = var.environment
           job-type = "maintenance"
         }
@@ -119,7 +119,7 @@ resource "kubernetes_cron_job_v1" "daily_log_rotation" {
         template {
           metadata {
             labels = {
-              app      = var.app_name
+              app      = "${var.app_name}-job" # must not match the Service selector
               env      = var.environment
               job-type = "maintenance"
             }
@@ -177,7 +177,7 @@ resource "kubernetes_cron_job_v1" "health_check_report" {
     name      = "${var.app_name}-health-check-report"
     namespace = kubernetes_namespace.sample_app.metadata[0].name
     labels = {
-      app      = var.app_name
+      app      = "${var.app_name}-job" # must not match the Service selector
       env      = var.environment
       job-type = "monitoring"
     }
@@ -196,7 +196,7 @@ resource "kubernetes_cron_job_v1" "health_check_report" {
     job_template {
       metadata {
         labels = {
-          app      = var.app_name
+          app      = "${var.app_name}-job" # must not match the Service selector
           env      = var.environment
           job-type = "monitoring"
         }
@@ -208,7 +208,7 @@ resource "kubernetes_cron_job_v1" "health_check_report" {
         template {
           metadata {
             labels = {
-              app      = var.app_name
+              app      = "${var.app_name}-job" # must not match the Service selector
               env      = var.environment
               job-type = "monitoring"
             }

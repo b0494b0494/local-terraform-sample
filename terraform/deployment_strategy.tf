@@ -20,7 +20,9 @@ module "blue_deployment" {
   cpu_limit      = var.cpu_limit
   memory_limit   = var.memory_limit
 
-  secret_name          = kubernetes_secret.app_secret.metadata[0].name
+  env                  = local.app_env
+  secret_env           = local.app_secret_env
+  run_migration        = var.enable_database
   config_map_name      = kubernetes_config_map.app_config.metadata[0].name
   service_account_name = kubernetes_service_account.app_sa.metadata[0].name
 
@@ -48,7 +50,9 @@ module "green_deployment" {
   cpu_limit      = var.cpu_limit
   memory_limit   = var.memory_limit
 
-  secret_name          = kubernetes_secret.app_secret.metadata[0].name
+  env                  = local.app_env
+  secret_env           = local.app_secret_env
+  run_migration        = var.enable_database
   config_map_name      = kubernetes_config_map.app_config.metadata[0].name
   service_account_name = kubernetes_service_account.app_sa.metadata[0].name
 
@@ -83,10 +87,4 @@ resource "kubernetes_service" "app_main" {
 
     type = "ClusterIP"
   }
-}
-
-# Local value to help with switching
-locals {
-  active_deployment   = var.active_environment == "blue" ? module.blue_deployment[0].deployment_name : module.green_deployment[0].deployment_name
-  inactive_deployment = var.active_environment == "blue" ? module.green_deployment[0].deployment_name : module.blue_deployment[0].deployment_name
 }

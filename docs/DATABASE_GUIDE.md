@@ -99,7 +99,7 @@ Execute a database query (for testing):
 ```bash
 curl -X POST http://localhost:8080/db/query \
   -H "Content-Type: application/json" \
-  -d '{"query": "SELECT * FROM users LIMIT 5;"}'
+  -d '{"name": "api_key_count"}'
 ```
 
 **Response**:
