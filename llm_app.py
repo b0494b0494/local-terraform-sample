@@ -176,7 +176,7 @@ def chat(trace_id: str) -> 'flask.Response':
     except Exception as e:
         log_structured('ERROR', 'Chat request failed',
                       trace_id=trace_id, error=str(e))
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Internal server error'}), 500
 
 @app.route('/metrics')
 def prometheus_metrics() -> tuple:

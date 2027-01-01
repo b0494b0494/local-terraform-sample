@@ -3,8 +3,11 @@
 Database Utilities Module
 Handles database connection pool and context manager
 """
+from typing import Optional
+
 import psycopg2
 from psycopg2 import pool
+from psycopg2.extensions import connection
 from psycopg2.extras import RealDictCursor
 import logging
 import time
@@ -32,15 +35,14 @@ def initialize_db_pool():
         db_user = config.Config.DATABASE_USER
         db_password = config.Config.DATABASE_PASSWORD
         
-        if db_host and db_name and db_user and db_password:
-            db_pool = psycopg2.pool.ThreadedConnectionPool(
-                minconn=1,
-                maxconn=5,
-                host=db_host,
-                port=db_port,
+        db_pool = psycopg2.pool.ThreadedConnectionPool(
+            minconn=1,
+            maxconn=5,
+            host=db_host,
+            port=db_port,
             database=db_name,
             user=db_user,
-            password=db_password
+            password=db_password,
         )
         # Test connection
         test_conn = db_pool.getconn()

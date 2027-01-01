@@ -76,3 +76,6 @@ k8s-delete-manifest:
 clean:
 	cd terraform && terraform destroy -auto-approve || true
 	kubectl delete namespace sample-app || true
+
+verify:
+	scripts/verify.sh

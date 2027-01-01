@@ -99,7 +99,7 @@ resource "kubernetes_network_policy" "allow_service_to_app" {
       from {
         namespace_selector {
           match_labels = {
-            name = kubernetes_namespace.sample_app.metadata[0].name
+            "kubernetes.io/metadata.name" = kubernetes_namespace.sample_app.metadata[0].name
           }
         }
       }
@@ -116,7 +116,7 @@ resource "kubernetes_network_policy" "allow_service_to_app" {
         from {
           namespace_selector {
             match_labels = {
-              name = "monitoring"
+              "kubernetes.io/metadata.name" = "monitoring"
             }
           }
         }
@@ -156,7 +156,7 @@ resource "kubernetes_network_policy" "allow_dns" {
       to {
         namespace_selector {
           match_labels = {
-            name = "kube-system"
+            "kubernetes.io/metadata.name" = "kube-system"
           }
         }
         pod_selector {
@@ -182,7 +182,7 @@ resource "kubernetes_network_policy" "allow_dns" {
         to {
           namespace_selector {
             match_labels = {
-              name = "kube-system"
+              "kubernetes.io/metadata.name" = "kube-system"
             }
           }
           pod_selector {
@@ -231,7 +231,7 @@ resource "kubernetes_network_policy" "allow_monitoring_scrape" {
       from {
         namespace_selector {
           match_labels = {
-            name = "monitoring"
+            "kubernetes.io/metadata.name" = "monitoring"
           }
         }
         pod_selector {
@@ -242,6 +242,76 @@ resource "kubernetes_network_policy" "allow_monitoring_scrape" {
       }
       ports {
         port     = "8080"
+        protocol = "TCP"
+      }
+    }
+  }
+}
+
+# Data stores: accept traffic only from the application pods
+resource "kubernetes_network_policy" "data_store_ingress" {
+  for_each = var.enable_network_policies ? merge(
+    var.enable_redis ? { redis = 6379 } : {},
+    var.enable_database ? { postgresql = 5432 } : {},
+  ) : {}
+
+  metadata {
+    name      = "${var.app_name}-allow-app-to-${each.key}-ingress"
+    namespace = kubernetes_namespace.sample_app.metadata[0].name
+  }
+
+  spec {
+    pod_selector {
+      match_labels = {
+        app = "${var.app_name}-${each.key}"
+      }
+    }
+
+    policy_types = ["Ingress"]
+
+    ingress {
+      from {
+        pod_selector {
+          match_labels = {
+            app = var.app_name
+          }
+        }
+      }
+      ports {
+        port     = tostring(each.value)
+        protocol = "TCP"
+      }
+    }
+  }
+}
+
+resource "kubernetes_network_policy" "allow_app_to_database" {
+  count = var.enable_network_policies && var.enable_database ? 1 : 0
+
+  metadata {
+    name      = "${var.app_name}-allow-to-database"
+    namespace = kubernetes_namespace.sample_app.metadata[0].name
+  }
+
+  spec {
+    pod_selector {
+      match_labels = {
+        app = var.app_name
+      }
+    }
+
+    policy_types = ["Egress"]
+
+    egress {
+      to {
+        pod_selector {
+          match_labels = {
+            app = "${var.app_name}-postgresql"
+          }
+        }
+      }
+      ports {
+        port     = "5432"
         protocol = "TCP"
       }
     }

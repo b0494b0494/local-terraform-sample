@@ -2,8 +2,10 @@
 User management functions
 """
 from typing import Optional, Dict, Any
-import bcrypt
+import os
 import logging
+
+import bcrypt
 
 from auth_pkg.config import JWT_EXPIRATION_HOURS
 
@@ -49,15 +51,16 @@ def verify_password(password: str, hashed: str) -> bool:
 
 
 def _init_demo_users() -> None:
-    """Initialize demo users with hashed passwords"""
-    DEMO_USERS['admin'] = {
-        'password_hash': hash_password('admin123'),
-        'roles': ['admin', 'user']
-    }
-    DEMO_USERS['user'] = {
-        'password_hash': hash_password('user123'),
-        'roles': ['user']
-    }
+    """Create demo users only for passwords supplied via the environment"""
+    for username, env_name, roles in (
+        ('admin', 'DEMO_ADMIN_PASSWORD', ['admin', 'user']),
+        ('user', 'DEMO_USER_PASSWORD', ['user']),
+    ):
+        password = os.getenv(env_name)
+        if password:
+            DEMO_USERS[username] = {'password_hash': hash_password(password), 'roles': roles}
+        else:
+            logger.info(f"{env_name} not set; demo user '{username}' is disabled")
 
 
 # Initialize on module load

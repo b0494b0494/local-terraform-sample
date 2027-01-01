@@ -3,6 +3,8 @@
 Cache Utilities Module
 Handles Redis connection and caching functionality
 """
+import json
+
 import redis
 from functools import wraps
 from typing import Optional, Dict, Any, Callable
@@ -69,7 +71,7 @@ def cache_response(ttl: int = REDIS_TTL) -> Callable:
                 cached = redis_client.get(cache_key)
                 if cached:
                     logger.debug(f"Cache hit: {cache_key}")
-                    return jsonify(eval(cached)), 200
+                    return jsonify(json.loads(cached)), 200
                 
                 # Cache miss - execute function
                 logger.debug(f"Cache miss: {cache_key}")
@@ -86,7 +88,7 @@ def cache_response(ttl: int = REDIS_TTL) -> Callable:
                             redis_client.setex(
                                 cache_key,
                                 ttl,
-                                str(data)
+                                json.dumps(data)
                             )
                             logger.debug(f"Cached response: {cache_key} (TTL: {ttl}s)")
                         except Exception as e:

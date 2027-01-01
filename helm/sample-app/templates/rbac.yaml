@@ -17,7 +17,7 @@ metadata:
     app: {{ .Values.app.name }}
 rules:
 - apiGroups: [""]
-  resources: ["configmaps", "secrets"]
+  resources: ["configmaps"]
   verbs: ["get", "list"]
 - apiGroups: [""]
   resources: ["pods"]

@@ -1,3 +1,5 @@
+> `/db/query` now requires an admin token and accepts only named queries: `{"name": "now"}` or `{"name": "api_key_count"}`. Client-supplied SQL is rejected.
+
 # Database Guide
 
 This guide explains how to use the PostgreSQL database integration.
@@ -135,7 +137,7 @@ export DATABASE_HOST=localhost
 export DATABASE_PORT=5432
 export DATABASE_NAME=sampleapp
 export DATABASE_USER=appuser
-export DATABASE_PASSWORD=demo_password_123
+export DATABASE_PASSWORD=YOUR_PASSWORD
 
 # Run migration
 python migration.py

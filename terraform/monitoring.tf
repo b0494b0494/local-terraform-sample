@@ -239,8 +239,13 @@ resource "kubernetes_deployment" "grafana" {
           }
 
           env {
-            name  = "GF_SECURITY_ADMIN_PASSWORD"
-            value = "admin"  # Change in production!
+            name = "GF_SECURITY_ADMIN_PASSWORD"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret.grafana_admin[0].metadata[0].name
+                key  = "password"
+              }
+            }
           }
 
           env {
@@ -281,12 +286,12 @@ resource "kubernetes_deployment" "grafana" {
           empty_dir {}
         }
 
-          volume {
-            name = "grafana-datasource"
-            config_map {
-              name = kubernetes_config_map.grafana_datasource[0].metadata[0].name
-            }
+        volume {
+          name = "grafana-datasource"
+          config_map {
+            name = kubernetes_config_map.grafana_datasource[0].metadata[0].name
           }
+        }
       }
     }
   }
@@ -320,7 +325,7 @@ resource "kubernetes_config_map" "grafana_datasource" {
           url: http://loki:3100
           editable: true
       EOF
-  } : {
+    } : {
     "prometheus.yaml" = <<-EOF
       apiVersion: 1
       datasources:
@@ -358,5 +363,18 @@ resource "kubernetes_service" "grafana" {
     }
 
     type = "ClusterIP"
+  }
+}
+
+resource "kubernetes_secret" "grafana_admin" {
+  count = var.enable_grafana ? 1 : 0
+
+  metadata {
+    name      = "grafana-admin"
+    namespace = kubernetes_namespace.monitoring.metadata[0].name
+  }
+
+  data = {
+    password = random_password.grafana_admin.result
   }
 }

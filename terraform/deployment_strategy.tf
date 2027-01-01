@@ -6,22 +6,23 @@
 module "blue_deployment" {
   count = var.enable_blue_green ? 1 : 0
 
-  source = "./modules/blue-green"
+  source = "../modules/blue-green"
 
   app_name    = var.app_name
   namespace   = kubernetes_namespace.sample_app.metadata[0].name
   image       = "${var.app_name}:${var.app_image_tag}"
   replicas    = var.replica_count
   environment = "blue"
-  version     = var.app_version
+  app_version = var.app_version
 
   cpu_request    = var.cpu_request
   memory_request = var.memory_request
   cpu_limit      = var.cpu_limit
   memory_limit   = var.memory_limit
 
-  config_map_name     = kubernetes_config_map.app_config.metadata[0].name
-  service_account_name = var.enable_rbac ? kubernetes_service_account.app_sa.metadata[0].name : ""
+  secret_name          = kubernetes_secret.app_secret.metadata[0].name
+  config_map_name      = kubernetes_config_map.app_config.metadata[0].name
+  service_account_name = kubernetes_service_account.app_sa.metadata[0].name
 
   labels = {
     env     = var.environment
@@ -33,22 +34,23 @@ module "blue_deployment" {
 module "green_deployment" {
   count = var.enable_blue_green ? 1 : 0
 
-  source = "./modules/blue-green"
+  source = "../modules/blue-green"
 
   app_name    = var.app_name
   namespace   = kubernetes_namespace.sample_app.metadata[0].name
   image       = "${var.app_name}:${var.app_image_tag}"
   replicas    = var.replica_count
   environment = "green"
-  version     = var.app_version
+  app_version = var.app_version
 
   cpu_request    = var.cpu_request
   memory_request = var.memory_request
   cpu_limit      = var.cpu_limit
   memory_limit   = var.memory_limit
 
-  config_map_name     = kubernetes_config_map.app_config.metadata[0].name
-  service_account_name = var.enable_rbac ? kubernetes_service_account.app_sa.metadata[0].name : ""
+  secret_name          = kubernetes_secret.app_secret.metadata[0].name
+  config_map_name      = kubernetes_config_map.app_config.metadata[0].name
+  service_account_name = kubernetes_service_account.app_sa.metadata[0].name
 
   labels = {
     env     = var.environment
@@ -81,16 +83,10 @@ resource "kubernetes_service" "app_main" {
 
     type = "ClusterIP"
   }
-
-  lifecycle {
-    ignore_changes = [
-      spec[0].selector
-    ]
-  }
 }
 
 # Local value to help with switching
 locals {
-  active_deployment = var.active_environment == "blue" ? module.blue_deployment[0].deployment_name : module.green_deployment[0].deployment_name
+  active_deployment   = var.active_environment == "blue" ? module.blue_deployment[0].deployment_name : module.green_deployment[0].deployment_name
   inactive_deployment = var.active_environment == "blue" ? module.green_deployment[0].deployment_name : module.blue_deployment[0].deployment_name
 }

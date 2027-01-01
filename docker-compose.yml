@@ -7,12 +7,15 @@ services:
       dockerfile: Dockerfile
     container_name: sample-app
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       - ENVIRONMENT=local-docker
       - PORT=8080
-      - DEBUG=True  # Set to False for production
+      - DEBUG=False
       - APP_NAME=sample-app
+      - JWT_SECRET=${JWT_SECRET:-}
+      - DEMO_ADMIN_PASSWORD=${DEMO_ADMIN_PASSWORD:-}
+      - DEMO_USER_PASSWORD=${DEMO_USER_PASSWORD:-}
       - APP_VERSION=1.0.0
       - LOG_LEVEL=INFO
       - REDIS_HOST=redis
@@ -34,11 +37,11 @@ services:
       dockerfile: Dockerfile
     container_name: llm-app
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     environment:
       - ENVIRONMENT=local-docker
       - PORT=8080
-      - DEBUG=True  # Set to False for production
+      - DEBUG=False
       - APP_NAME=llm-app
       - APP_VERSION=1.0.0
       - LOG_LEVEL=INFO
@@ -57,12 +60,15 @@ services:
       dockerfile: Dockerfile
     container_name: sample-app-asgi
     ports:
-      - "8082:8080"
+      - "127.0.0.1:8082:8080"
     environment:
       - ENVIRONMENT=local-docker
       - PORT=8080
       - DEBUG=False
       - APP_NAME=sample-app-asgi
+      - JWT_SECRET=${JWT_SECRET:-}
+      - DEMO_ADMIN_PASSWORD=${DEMO_ADMIN_PASSWORD:-}
+      - DEMO_USER_PASSWORD=${DEMO_USER_PASSWORD:-}
       - APP_VERSION=1.0.0
       - LOG_LEVEL=INFO
       - REDIS_HOST=redis
@@ -83,7 +89,7 @@ services:
     image: redis:7-alpine
     container_name: redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     command: redis-server --appendonly yes
     volumes:
       - redis-data:/data

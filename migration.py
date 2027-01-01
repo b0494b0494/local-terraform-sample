@@ -13,7 +13,7 @@ DB_HOST = os.getenv('DATABASE_HOST', 'localhost')
 DB_PORT = os.getenv('DATABASE_PORT', '5432')
 DB_NAME = os.getenv('DATABASE_NAME', 'sampleapp')
 DB_USER = os.getenv('DATABASE_USER', 'appuser')
-DB_PASSWORD = os.getenv('DATABASE_PASSWORD', 'demo_password_123')
+DB_PASSWORD = os.getenv('DATABASE_PASSWORD')
 
 def create_api_keys_table(conn):
     """Create API keys table for persistent storage"""
@@ -184,4 +184,5 @@ if __name__ == '__main__':
         print("Running database migration...")
         print(f"Database: {DB_NAME}@{DB_HOST}:{DB_PORT}")
         print("-" * 50)
-        create_schema()
+        if not create_schema():
+            sys.exit(1)

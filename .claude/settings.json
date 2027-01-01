@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "Read(./**/*.tfstate)",
+      "Read(./**/*.tfstate.backup)",
+      "Read(./**/*.tfvars)",
+      "Read(~/.kube/**)"
+    ],
+    "ask": [
+      "Bash(terraform apply:*)",
+      "Bash(terraform destroy:*)",
+      "Bash(terraform -chdir=terraform apply:*)",
+      "Bash(terraform -chdir=terraform destroy:*)",
+      "Bash(kubectl apply:*)",
+      "Bash(kubectl delete:*)",
+      "Bash(helm install:*)",
+      "Bash(helm upgrade:*)",
+      "Bash(helm uninstall:*)",
+      "Bash(make terraform-apply:*)",
+      "Bash(make terraform-destroy:*)",
+      "Bash(make clean:*)",
+      "Bash(scripts/blue-green-switch.sh:*)",
+      "Bash(scripts/blue-green-rollback.sh:*)",
+      "Bash(git push:*)"
+    ]
+  }
+}

@@ -1,7 +1,11 @@
 terraform {
   required_version = ">= 1.0"
-  
+
   required_providers {
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
     kubernetes = {
       source  = "hashicorp/kubernetes"
       version = "~> 2.23"
@@ -85,7 +89,13 @@ resource "kubernetes_deployment" "sample_app" {
 
       spec {
         # ServiceAccount for RBAC
-        service_account_name = kubernetes_service_account.app_sa.metadata[0].name
+        service_account_name            = kubernetes_service_account.app_sa.metadata[0].name
+        automount_service_account_token = false
+
+        security_context {
+          run_as_non_root = true
+          run_as_user     = 1000
+        }
 
         # Init Containers
         # These run before the main containers start
@@ -134,18 +144,19 @@ resource "kubernetes_deployment" "sample_app" {
         dynamic "init_container" {
           for_each = var.enable_database ? [1] : []
           content {
-            name  = "migrate-database"
-            image = "sample-app:latest"
+            name              = "migrate-database"
+            image             = "${var.app_name}:${var.app_image_tag}"
+            image_pull_policy = "IfNotPresent"
 
             command = ["python", "migration.py"]
 
             env {
-              name = "DATABASE_HOST"
+              name  = "DATABASE_HOST"
               value = "${var.app_name}-postgresql"
             }
 
             env {
-              name = "DATABASE_PORT"
+              name  = "DATABASE_PORT"
               value = "5432"
             }
 
@@ -182,7 +193,7 @@ resource "kubernetes_deployment" "sample_app" {
         }
 
         dynamic "init_container" {
-          for_each = [1]  # Always run config validation
+          for_each = [1] # Always run config validation
           content {
             name  = "validate-config"
             image = "busybox:1.36"
@@ -242,8 +253,17 @@ resource "kubernetes_deployment" "sample_app" {
         }
 
         container {
-          image = "sample-app:latest"
+          image = "${var.app_name}:${var.app_image_tag}"
           name  = "sample-app"
+
+          image_pull_policy = "IfNotPresent"
+
+          security_context {
+            allow_privilege_escalation = false
+            capabilities {
+              drop = ["ALL"]
+            }
+          }
 
           port {
             container_port = 8080
@@ -260,7 +280,7 @@ resource "kubernetes_deployment" "sample_app" {
 
           # ConfigMapから環境変数を読み込む
           env {
-            name = "ENVIRONMENT"
+            name  = "ENVIRONMENT"
             value = "kubernetes"
           }
 
@@ -367,13 +387,21 @@ resource "kubernetes_deployment" "sample_app" {
             }
           }
 
-          # Secretから機密情報を読み込む（例：API Key）
-          env {
-            name = "API_KEY"
-            value_from {
-              secret_key_ref {
-                name = kubernetes_secret.app_secret.metadata[0].name
-                key  = "api_key"
+          # Secretから機密情報を読み込む
+          dynamic "env" {
+            for_each = {
+              JWT_SECRET          = "jwt_secret"
+              API_KEY             = "api_key"
+              DEMO_ADMIN_PASSWORD = "demo_admin_password"
+              DEMO_USER_PASSWORD  = "demo_user_password"
+            }
+            content {
+              name = env.key
+              value_from {
+                secret_key_ref {
+                  name = kubernetes_secret.app_secret.metadata[0].name
+                  key  = env.value
+                }
               }
             }
           }
@@ -386,8 +414,8 @@ resource "kubernetes_deployment" "sample_app" {
             }
             initial_delay_seconds = 30
             period_seconds        = 10
-            timeout_seconds        = 5
-            failure_threshold      = 3
+            timeout_seconds       = 5
+            failure_threshold     = 3
           }
 
           # Readiness Probe（トラフィックを受け付ける準備ができているか確認）
@@ -519,7 +547,7 @@ resource "kubernetes_deployment" "sample_app" {
           content {
             name = "shared-logs"
             empty_dir {
-              medium = "Memory"
+              medium     = "Memory"
               size_limit = "100Mi"
             }
           }

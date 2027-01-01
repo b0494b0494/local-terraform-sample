@@ -1,3 +1,5 @@
+> Demo users exist only when `DEMO_ADMIN_PASSWORD` / `DEMO_USER_PASSWORD` are set. Set `JWT_SECRET` (32+ characters) as well.
+
 # Authentication & Authorization Guide
 
 This guide explains the API authentication and authorization features.
@@ -47,7 +49,7 @@ Login and receive authentication tokens.
 ```json
 {
   "username": "admin",
-  "password": "admin123"
+  "password": "YOUR_PASSWORD"
 }
 ```
 
@@ -64,8 +66,8 @@ Login and receive authentication tokens.
 ```
 
 **Demo Credentials**:
-- Admin: `username=admin`, `password=admin123`
-- User: `username=user`, `password=user123`
+- Admin: `username=admin`, password = the value of `DEMO_ADMIN_PASSWORD`
+- User: `username=user`, password = the value of `DEMO_USER_PASSWORD`
 
 ### GET `/auth/validate`
 
@@ -115,7 +117,7 @@ Requires JWT authentication.
 # Get token first
 TOKEN=$(curl -X POST http://localhost:8080/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"user","password":"user123"}' \
+  -d "{\"username\":\"user\",\"password\":\"$DEMO_USER_PASSWORD\"}" \
   | jq -r '.token')
 
 # Use token
@@ -130,7 +132,7 @@ Requires admin role.
 # Use admin token
 ADMIN_TOKEN=$(curl -X POST http://localhost:8080/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin123"}' \
+  -d "{\"username\":\"admin\",\"password\":\"$DEMO_ADMIN_PASSWORD\"}" \
   | jq -r '.token')
 
 curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/admin
@@ -144,7 +146,7 @@ Requires API key authentication.
 # Get API key from login
 API_KEY=$(curl -X POST http://localhost:8080/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"user","password":"user123"}' \
+  -d "{\"username\":\"user\",\"password\":\"$DEMO_USER_PASSWORD\"}" \
   | jq -r '.api_key')
 
 curl -H "X-API-Key: $API_KEY" http://localhost:8080/api-key-test
@@ -210,7 +212,7 @@ def my_endpoint():
 # 1. Login
 LOGIN_RESPONSE=$(curl -X POST http://localhost:8080/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin123"}')
+  -d "{\"username\":\"admin\",\"password\":\"$DEMO_ADMIN_PASSWORD\"}")
 
 # 2. Extract token
 TOKEN=$(echo $LOGIN_RESPONSE | jq -r '.token')

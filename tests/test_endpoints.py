@@ -20,6 +20,12 @@ app_module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(app_module)
 app = app_module.app
 
+from auth_pkg import create_jwt_token
+
+
+def _admin():
+    return {'Authorization': f"Bearer {create_jwt_token('admin', roles=['admin'])}"}
+
 
 class TestHealthEndpoints(unittest.TestCase):
     """Test health check endpoints"""
@@ -78,7 +84,7 @@ class TestCacheEndpoints(unittest.TestCase):
         self.app = app.test_client()
         self.app.testing = True
 
-    @patch('app.redis_client')
+    @patch('app.cache.redis_client')
     def test_cache_stats_with_redis(self, mock_redis):
         """Test /cache/stats with Redis available"""
         mock_redis.info.return_value = {
@@ -96,8 +102,8 @@ class TestCacheEndpoints(unittest.TestCase):
 
     def test_cache_clear_without_redis(self):
         """Test /cache/clear without Redis"""
-        with patch('app.redis_client', None):
-            response = self.app.post('/cache/clear')
+        with patch('app.cache.redis_client', None):
+            response = self.app.post('/cache/clear', headers=_admin())
             self.assertEqual(response.status_code, 503)
 
 
@@ -111,7 +117,7 @@ class TestDatabaseEndpoints(unittest.TestCase):
 
     def test_db_status_without_db(self):
         """Test /db/status without database configured"""
-        with patch('app.db_pool', None):
+        with patch('app.database.db_pool', None):
             response = self.app.get('/db/status')
             self.assertEqual(response.status_code, 200)
             data = json.loads(response.data)
@@ -119,11 +125,12 @@ class TestDatabaseEndpoints(unittest.TestCase):
 
     def test_db_query_without_db(self):
         """Test /db/query without database configured"""
-        with patch('app.db_pool', None):
+        with patch('app.database.db_pool', None):
             response = self.app.post(
                 '/db/query',
-                data=json.dumps({'query': 'SELECT 1'}),
-                content_type='application/json'
+                data=json.dumps({'name': 'now'}),
+                content_type='application/json',
+                headers=_admin()
             )
             self.assertEqual(response.status_code, 503)
 

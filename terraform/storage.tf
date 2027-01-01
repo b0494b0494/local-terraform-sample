@@ -30,14 +30,16 @@ resource "kubernetes_persistent_volume" "app_storage" {
       storage = var.storage_size
     }
 
-    access_modes = ["ReadWriteOnce"]
+    access_modes                     = ["ReadWriteOnce"]
     persistent_volume_reclaim_policy = "Retain"
 
     # For local environments (Minikube/kind)
     # In production, use CSI driver for cloud storage
-    host_path {
-      path = var.storage_host_path
-      type = "DirectoryOrCreate"
+    persistent_volume_source {
+      host_path {
+        path = var.storage_host_path
+        type = "DirectoryOrCreate"
+      }
     }
 
     # Uncomment for production with cloud storage:

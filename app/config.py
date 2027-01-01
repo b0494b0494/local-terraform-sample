@@ -4,6 +4,7 @@ Configuration Module
 Handles environment variable loading and validation
 """
 import os
+import re
 import logging
 from typing import Optional, Dict, Any
 
@@ -138,10 +139,9 @@ class Config:
         if cls.PORT < 1 or cls.PORT > 65535:
             errors.append(f"Invalid PORT: {cls.PORT} (must be 1-65535)")
         
-        # Validate ENVIRONMENT
-        valid_environments = ['local', 'development', 'staging', 'production']
-        if cls.ENVIRONMENT not in valid_environments:
-            errors.append(f"Invalid ENVIRONMENT: {cls.ENVIRONMENT} (must be one of {valid_environments})")
+        # Validate ENVIRONMENT (a deployment label such as local-docker, kubernetes, blue-1.0.0)
+        if not re.fullmatch(r'[A-Za-z0-9._-]{1,63}', cls.ENVIRONMENT):
+            errors.append(f"Invalid ENVIRONMENT: {cls.ENVIRONMENT!r}")
         
         # Validate LOG_LEVEL
         valid_log_levels = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']
@@ -205,14 +205,12 @@ class Config:
         return {
             'app_name': cls.APP_NAME,
             'app_version': cls.APP_VERSION,
+            'version': cls.APP_VERSION,
             'environment': cls.ENVIRONMENT,
             'port': cls.PORT,
             'debug': cls.DEBUG,
             'log_level': cls.LOG_LEVEL,
             'database_configured': cls.is_database_configured(),
-            'database_host': cls.DATABASE_HOST if cls.DATABASE_HOST else None,
-            'database_port': cls.DATABASE_PORT,
-            'database_name': cls.DATABASE_NAME if cls.DATABASE_NAME else None,
             'redis_host': cls.REDIS_HOST,
             'redis_port': cls.REDIS_PORT,
             'redis_ttl': cls.REDIS_TTL,

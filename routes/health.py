@@ -8,6 +8,7 @@ from datetime import datetime
 import logging
 
 from app import database, cache, config
+from auth_pkg import rate_limit
 
 logger = logging.getLogger(__name__)
 
@@ -25,10 +26,11 @@ health_bp = Blueprint('health', __name__)
 
 
 @health_bp.route('/')
+@rate_limit(max_requests=100, window_seconds=60)
+@cache.cache_response(ttl=60)
 def hello():
     """Root endpoint"""
     logger.info(f"GET / - Request from {request.remote_addr}")
-    # Note: Cache and rate limit decorators should be applied in app.py when registering blueprint
     return jsonify({
         'message': 'Hello from Sample App!',
         'status': 'running',
@@ -82,6 +84,7 @@ def ready() -> Tuple[Response, int]:
 
 
 @health_bp.route('/info')
+@cache.cache_response(ttl=300)
 def info() -> Tuple[Response, int]:
     """Return application information"""
     logger.info("Info endpoint requested")

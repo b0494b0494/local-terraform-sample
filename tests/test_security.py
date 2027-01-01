@@ -1,0 +1,66 @@
+"""Regression tests for openspec/specs (security requirements)."""
+import base64
+import importlib.util
+import json
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app_asgi import app as asgi_app
+from auth_pkg import create_jwt_token, verify_jwt_token
+
+_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py")
+_spec = importlib.util.spec_from_file_location("flask_app_module", _path)
+_module = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_module)
+
+flask_client = _module.app.test_client()
+asgi_client = TestClient(asgi_app)
+
+
+def _b64(data):
+    return base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=")
+
+
+def _bearer(role):
+    return {"Authorization": f"Bearer {create_jwt_token(role, roles=[role])}"}
+
+
+@pytest.mark.parametrize("alg,signature", [("HS256", "forged"), ("none", "")])
+def test_forged_token_is_rejected(alg, signature):
+    token = ".".join([
+        _b64({"alg": alg, "typ": "JWT"}),
+        _b64({"user": "mallory", "roles": ["admin"], "iat": 0, "exp": 9999999999}),
+        signature,
+    ])
+    assert verify_jwt_token(token) is None
+
+
+def test_tampered_payload_is_rejected():
+    header, _, signature = create_jwt_token("user", roles=["user"]).split(".")
+    payload = _b64({"user": "user", "roles": ["admin"], "iat": 0, "exp": 9999999999})
+    assert verify_jwt_token(f"{header}.{payload}.{signature}") is None
+
+
+@pytest.mark.parametrize("path", ["/cache/clear", "/db/query"])
+def test_flask_admin_endpoints(path):
+    assert flask_client.post(path, json={}).status_code == 401
+    assert flask_client.post(path, json={}, headers=_bearer("user")).status_code == 403
+
+
+def test_asgi_cache_clear_needs_admin():
+    assert asgi_client.post("/cache/clear").status_code in (401, 403)
+    assert asgi_client.post("/cache/clear", headers=_bearer("user")).status_code == 403
+    assert asgi_client.post("/cache/clear", headers=_bearer("admin")).status_code == 200
+
+
+@pytest.mark.parametrize("body", [{"query": "SELECT 1"}, {"name": "DROP TABLE users"}])
+def test_db_query_rejects_client_sql(body):
+    response = flask_client.post("/db/query", json=body, headers=_bearer("admin"))
+    assert response.status_code == 400
+
+
+def test_info_does_not_expose_database_location():
+    for data in (flask_client.get("/info").get_json(), asgi_client.get("/info").json()):
+        assert not {"database_host", "database_port", "database_name"} & set(data)

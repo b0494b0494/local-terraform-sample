@@ -8,7 +8,7 @@ resource "kubernetes_deployment" "app" {
     labels = merge({
       app         = var.app_name
       environment = var.environment
-      version     = var.version
+      version     = var.app_version
       deployment  = "blue-green"
     }, var.labels)
   }
@@ -28,7 +28,7 @@ resource "kubernetes_deployment" "app" {
         labels = merge({
           app         = var.app_name
           environment = var.environment
-          version     = var.version
+          version     = var.app_version
         }, var.labels)
 
         annotations = {
@@ -40,15 +40,30 @@ resource "kubernetes_deployment" "app" {
 
       spec {
         # ServiceAccount
-        service_account_name = var.service_account_name != "" ? var.service_account_name : null
+        service_account_name            = var.service_account_name != "" ? var.service_account_name : null
+        automount_service_account_token = false
+
+        security_context {
+          run_as_non_root = true
+          run_as_user     = 1000
+        }
 
         container {
           name  = var.app_name
           image = var.image
 
+          image_pull_policy = "IfNotPresent"
+
+          security_context {
+            allow_privilege_escalation = false
+            capabilities {
+              drop = ["ALL"]
+            }
+          }
+
           port {
             container_port = 8080
-            name          = "http"
+            name           = "http"
           }
 
           env {
@@ -62,13 +77,13 @@ resource "kubernetes_deployment" "app" {
           }
 
           env {
-            name = "APP_VERSION"
-            value = var.version
+            name  = "APP_VERSION"
+            value = var.app_version
           }
 
           env {
-            name = "ENVIRONMENT"
-            value = "${var.environment}-${var.version}"
+            name  = "ENVIRONMENT"
+            value = "${var.environment}-${var.app_version}"
           }
 
           env {
@@ -77,6 +92,16 @@ resource "kubernetes_deployment" "app" {
               config_map_key_ref {
                 name = var.config_map_name
                 key  = "LOG_LEVEL"
+              }
+            }
+          }
+
+          env {
+            name = "JWT_SECRET"
+            value_from {
+              secret_key_ref {
+                name = var.secret_name
+                key  = "jwt_secret"
               }
             }
           }
@@ -128,7 +153,7 @@ resource "kubernetes_service" "app" {
     labels = {
       app         = var.app_name
       environment = var.environment
-      version     = var.version
+      version     = var.app_version
     }
   }
 

@@ -35,7 +35,7 @@ class TestAuthEndpoints(unittest.TestCase):
             '/auth/login',
             data=json.dumps({
                 'username': 'admin',
-                'password': 'admin123'
+                'password': os.environ['DEMO_ADMIN_PASSWORD']
             }),
             content_type='application/json'
         )
@@ -53,7 +53,7 @@ class TestAuthEndpoints(unittest.TestCase):
             '/auth/login',
             data=json.dumps({
                 'username': 'user',
-                'password': 'user123'
+                'password': os.environ['DEMO_USER_PASSWORD']
             }),
             content_type='application/json'
         )
@@ -96,7 +96,7 @@ class TestAuthEndpoints(unittest.TestCase):
             '/auth/login',
             data=json.dumps({
                 'username': 'admin',
-                'password': 'admin123'
+                'password': os.environ['DEMO_ADMIN_PASSWORD']
             }),
             content_type='application/json'
         )
