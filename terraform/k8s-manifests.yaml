@@ -33,9 +33,17 @@ spec:
       labels:
         app: sample-app
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
       containers:
       - name: sample-app
         image: sample-app:latest
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
         ports:
         - containerPort: 8080
         env:

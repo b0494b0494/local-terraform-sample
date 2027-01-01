@@ -109,6 +109,24 @@ resource "kubernetes_network_policy" "allow_service_to_app" {
       }
     }
 
+    # Allow the ingress controller when Ingress is enabled
+    dynamic "ingress" {
+      for_each = var.enable_ingress ? [1] : []
+      content {
+        from {
+          namespace_selector {
+            match_labels = {
+              "kubernetes.io/metadata.name" = "ingress-nginx"
+            }
+          }
+        }
+        ports {
+          port     = "8080"
+          protocol = "TCP"
+        }
+      }
+    }
+
     # Also allow ingress from monitoring namespace (if Prometheus is enabled)
     dynamic "ingress" {
       for_each = var.enable_prometheus ? [1] : []

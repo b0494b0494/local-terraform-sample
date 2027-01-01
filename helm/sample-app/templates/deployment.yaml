@@ -28,9 +28,17 @@ spec:
       {{- if .Values.features.enableRBAC }}
       serviceAccountName: {{ .Values.app.name }}-sa
       {{- end }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
       containers:
       - name: {{ .Values.app.name }}
         image: "{{ .Values.deployment.image.repository }}:{{ .Values.deployment.image.tag }}"
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
         imagePullPolicy: {{ .Values.deployment.image.pullPolicy }}
         ports:
         - containerPort: 8080

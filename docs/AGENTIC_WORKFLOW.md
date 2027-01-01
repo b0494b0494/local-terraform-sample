@@ -48,4 +48,4 @@ scripts/verify.sh terraform       # 個別: python / terraform / spec / secrets
 VERIFY_CPUS=1 VERIFY_MEMORY=512m scripts/verify.sh python
 ```
 
-テストと Terraform はコンテナで順番に実行する(既定は 2 CPU / 1GB)。OpenSpec と gitleaks はホストにあれば使い、なければ SKIPPED と表示する。
+テストと Terraform はコンテナで順番に実行する(既定は 2 CPU / 1GB)。OpenSpec と gitleaks はホストにあれば使い、なければ SKIPPED と表示する。終了コードは 0=合格、1=失敗、2=未実施あり・引数の誤り。

@@ -77,7 +77,20 @@ variable "labels" {
   default     = {}
 }
 
-variable "secret_name" {
-  description = "Secret that holds jwt_secret"
-  type        = string
+variable "env" {
+  description = "Plain environment variables for the application"
+  type        = map(string)
+  default     = {}
+}
+
+variable "secret_env" {
+  description = "Environment variables read from Secrets: name => { name, key }"
+  type        = map(object({ name = string, key = string }))
+  default     = {}
+}
+
+variable "run_migration" {
+  description = "Run migration.py as an init container"
+  type        = bool
+  default     = false
 }

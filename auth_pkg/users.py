@@ -15,6 +15,9 @@ logger = logging.getLogger(__name__)
 # Format: {username: {password_hash: str, roles: [role1, role2]}}
 DEMO_USERS = {}
 
+# bcrypt cannot hash more than 72 bytes
+MAX_PASSWORD_BYTES = 72
+
 
 def get_user(username: str) -> Optional[Dict[str, Any]]:
     """Get user data by username (in production, query database)"""
@@ -43,6 +46,8 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, hashed: str) -> bool:
     """Verify a password against a hash"""
+    if len(password.encode('utf-8')) > MAX_PASSWORD_BYTES:
+        return False
     try:
         return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
     except Exception as e:
@@ -57,7 +62,9 @@ def _init_demo_users() -> None:
         ('user', 'DEMO_USER_PASSWORD', ['user']),
     ):
         password = os.getenv(env_name)
-        if password:
+        if password and len(password.encode('utf-8')) > MAX_PASSWORD_BYTES:
+            logger.error(f"{env_name} exceeds {MAX_PASSWORD_BYTES} bytes; demo user '{username}' is disabled")
+        elif password:
             DEMO_USERS[username] = {'password_hash': hash_password(password), 'roles': roles}
         else:
             logger.info(f"{env_name} not set; demo user '{username}' is disabled")

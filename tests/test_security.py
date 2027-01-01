@@ -64,3 +64,20 @@ def test_db_query_rejects_client_sql(body):
 def test_info_does_not_expose_database_location():
     for data in (flask_client.get("/info").get_json(), asgi_client.get("/info").json()):
         assert not {"database_host", "database_port", "database_name"} & set(data)
+
+
+@pytest.mark.parametrize("length,enabled", [(72, True), (73, False)])
+def test_long_demo_password_does_not_stop_startup(monkeypatch, length, enabled):
+    from auth_pkg import users
+
+    monkeypatch.setattr(users, "DEMO_USERS", {})
+    monkeypatch.setenv("DEMO_ADMIN_PASSWORD", "a" * length)
+    monkeypatch.delenv("DEMO_USER_PASSWORD")
+    users._init_demo_users()
+    assert (users.authenticate_user("admin", "a" * length) is not None) == enabled
+
+
+def test_metrics_do_not_echo_unknown_paths():
+    flask_client.get('/no-such"path%0Ainjected')
+    body = flask_client.get("/metrics").get_data(as_text=True)
+    assert "no-such" not in body and 'path="other"' in body

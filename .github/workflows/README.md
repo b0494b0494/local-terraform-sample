@@ -1,5 +1,7 @@
 # GitHub Actions Workflows
 
+> **Current state:** every workflow is manual (`workflow_dispatch`) only. Nothing runs on push or pull request. The sections below describe the behaviour if you re-enable the triggers.
+
 ## ?? Important Notes
 
 ### CI Workflow (`ci.yml`)

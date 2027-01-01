@@ -32,6 +32,9 @@
 - Terraform の state には秘密情報が平文で入る
 - `docs/` と `Makefile` などの日本語の一部が `?` に化けている
 
+- `enable_network_policies=true` では LoadBalancer 経由の外部アクセスが遮断される(`kubectl port-forward` か Ingress を使う)
+- マージ後のレビューで見つかった不具合のうち Phase 0 は修正済み。残りは `openspec/changes/agent-harness-loop/` を参照
+
 ## 未確認
 
 実クラスタへの `plan` / `apply`、Helm の描画、PostgreSQL を使う経路、GitHub Actions の実行。

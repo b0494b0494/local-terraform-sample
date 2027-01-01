@@ -78,7 +78,8 @@ curl http://localhost:8080/
 curl http://localhost:8080/cache/stats
 
 # Clear cache
-curl -X POST http://localhost:8080/cache/clear
+curl -X POST http://localhost:8080/cache/clear \
+  -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
 
 **Test Redis connection**:

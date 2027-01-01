@@ -30,6 +30,32 @@ resource "kubernetes_namespace" "sample_app" {
   }
 }
 
+# Environment shared by the standard and blue-green deployments
+locals {
+  app_env = merge(
+    { for k, v in { REDIS_HOST = "${var.app_name}-redis", REDIS_PORT = "6379" } : k => v if var.enable_redis },
+    { for k, v in { DATABASE_HOST = "${var.app_name}-postgresql", DATABASE_PORT = "5432" } : k => v if var.enable_database },
+  )
+
+  app_secret_env = merge(
+    {
+      for k, v in {
+        JWT_SECRET          = "jwt_secret"
+        API_KEY             = "api_key"
+        DEMO_ADMIN_PASSWORD = "demo_admin_password"
+        DEMO_USER_PASSWORD  = "demo_user_password"
+      } : k => { name = kubernetes_secret.app_secret.metadata[0].name, key = v }
+    },
+    {
+      for k, v in {
+        DATABASE_NAME     = "database"
+        DATABASE_USER     = "username"
+        DATABASE_PASSWORD = "password"
+      } : k => { name = kubernetes_secret.database_credentials[0].metadata[0].name, key = v } if var.enable_database
+    },
+  )
+}
+
 # ConfigMap（アプリケーション設定）
 resource "kubernetes_config_map" "app_config" {
   metadata {
@@ -314,93 +340,23 @@ resource "kubernetes_deployment" "sample_app" {
             }
           }
 
-          # Redis connection (if enabled)
+          # Redis / database / secrets (shared with blue-green)
           dynamic "env" {
-            for_each = var.enable_redis ? [1] : []
+            for_each = local.app_env
             content {
-              name  = "REDIS_HOST"
-              value = "${var.app_name}-redis"
+              name  = env.key
+              value = env.value
             }
           }
 
           dynamic "env" {
-            for_each = var.enable_redis ? [1] : []
-            content {
-              name  = "REDIS_PORT"
-              value = "6379"
-            }
-          }
-
-          # Database connection (if enabled)
-          dynamic "env" {
-            for_each = var.enable_database ? [1] : []
-            content {
-              name  = "DATABASE_HOST"
-              value = "${var.app_name}-postgresql"
-            }
-          }
-
-          dynamic "env" {
-            for_each = var.enable_database ? [1] : []
-            content {
-              name  = "DATABASE_PORT"
-              value = "5432"
-            }
-          }
-
-          dynamic "env" {
-            for_each = var.enable_database ? [1] : []
-            content {
-              name = "DATABASE_NAME"
-              value_from {
-                secret_key_ref {
-                  name = kubernetes_secret.database_credentials[0].metadata[0].name
-                  key  = "database"
-                }
-              }
-            }
-          }
-
-          dynamic "env" {
-            for_each = var.enable_database ? [1] : []
-            content {
-              name = "DATABASE_USER"
-              value_from {
-                secret_key_ref {
-                  name = kubernetes_secret.database_credentials[0].metadata[0].name
-                  key  = "username"
-                }
-              }
-            }
-          }
-
-          dynamic "env" {
-            for_each = var.enable_database ? [1] : []
-            content {
-              name = "DATABASE_PASSWORD"
-              value_from {
-                secret_key_ref {
-                  name = kubernetes_secret.database_credentials[0].metadata[0].name
-                  key  = "password"
-                }
-              }
-            }
-          }
-
-          # Secretから機密情報を読み込む
-          dynamic "env" {
-            for_each = {
-              JWT_SECRET          = "jwt_secret"
-              API_KEY             = "api_key"
-              DEMO_ADMIN_PASSWORD = "demo_admin_password"
-              DEMO_USER_PASSWORD  = "demo_user_password"
-            }
+            for_each = local.app_secret_env
             content {
               name = env.key
               value_from {
                 secret_key_ref {
-                  name = kubernetes_secret.app_secret.metadata[0].name
-                  key  = env.value
+                  name = env.value.name
+                  key  = env.value.key
                 }
               }
             }

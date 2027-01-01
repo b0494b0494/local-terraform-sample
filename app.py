@@ -103,7 +103,9 @@ def after_request_metrics(response: Response) -> Response:
     status = response.status_code
     user = getattr(g, 'current_user', None)
     
-    metrics.record_http_request(path, request.method, status, duration, user)
+    # Label by route rule, not raw path: bounded cardinality, no client-controlled text
+    route = request.url_rule.rule if request.url_rule else 'other'
+    metrics.record_http_request(route, request.method, status, duration, user)
     
     metrics.create_trace_span(
         trace_id=getattr(request, 'trace_id', 'unknown'),

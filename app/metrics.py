@@ -172,9 +172,10 @@ def get_prometheus_metrics(app_name):
     
     # HTTP requests total (Prometheus format)
     for path, status_counts in _metrics['http_requests_total'].items():
+        label = path.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n')
         for status, count in status_counts.items():
             output.append(
-                f'http_requests_total{{path="{path}",status="{status}",service="{app_name}"}} {count}'
+                f'http_requests_total{{path="{label}",status="{status}",service="{app_name}"}} {count}'
             )
     
     # Request duration (simplified histogram format)
