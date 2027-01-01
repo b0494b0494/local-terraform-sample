@@ -251,3 +251,14 @@ variable "demo_user_password" {
   default     = ""
   sensitive   = true
 }
+
+variable "app_service_type" {
+  description = "Service type of the app. The app serves plain HTTP, so expose it outside the cluster only behind TLS."
+  type        = string
+  default     = "ClusterIP"
+
+  validation {
+    condition     = contains(["ClusterIP", "NodePort", "LoadBalancer"], var.app_service_type)
+    error_message = "app_service_type must be ClusterIP, NodePort or LoadBalancer."
+  }
+}

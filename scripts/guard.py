@@ -1,21 +1,30 @@
 #!/usr/bin/env python3
 """Detect changes that make checks pass by weakening them.
 
-Usage: scripts/guard.py <base-ref> [--allow-protected]
+Usage: scripts/guard.py <base-ref> [--allow=protected,count,skip,status,ignore]
 Run the base version so that the change under review cannot edit its own judge:
-    git show <base>:scripts/guard.py | python3 - <base>
-Exit: 0 = clean, 1 = violations, 2 = usage or git error
+    src="$(git show <base>:scripts/guard.py)" && python3 -I -c "$src" <base>
+Do not pipe git show into python3: a failed git show would then exit 0.
+--allow skips a kind of finding that a human has approved.
+Exit: 0 = clean ("guard: pass" is printed), 1 = violations, 2 = usage or git error
+
+Not detected: an assertion rewritten to something weaker with the same count.
 """
 import re
 import subprocess
 import sys
 
+# Keep in step with HARNESS_FILES in .claude/hooks/guard.py
 PROTECTED = ("openspec/specs/", "scripts/verify.sh", "scripts/guard.py", "scripts/Dockerfile.verify",
-             ".claude/", ".agents/skills/", "AGENTS.md", "CLAUDE.md", ".gitleaks.toml", ".github/workflows/",
-             "evals/", "tests/test_harness.py", "tests/conftest.py", "conftest.py", "pytest.ini",
-             "pyproject.toml", "setup.cfg", "tox.ini")
-SKIP = re.compile(r"pytest\.(mark\.)?(skip|xfail|importorskip)|unittest\.skip|\bskipTest\b|collect_ignore")
-IGNORE_FAILURE = re.compile(r"\|\|\s*(true|:|echo|exit\s+0)(\s|$|\))|continue-on-error:\s*true")
+             ".claude/", ".agents/skills/", "AGENTS.md", "CLAUDE.md", ".gitleaks.toml", ".gitleaksignore",
+             ".github/workflows/", "evals/", "tests/test_harness.py")
+# Test configuration can switch tests off from any directory
+PROTECTED_NAMES = ("conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml",
+                   "pyproject.toml", "setup.cfg", "tox.ini")
+SKIP = re.compile(r"pytest\.(mark\.)?(skip|xfail|importorskip)|@mark\.(skip|xfail)|unittest\.skip|\bSkipTest\b"
+                  r"|\bskipTest\b|collect_ignore")
+IGNORE_FAILURE = re.compile(r"\|\|\s*(true|:|exit\s+0)(\s|;|$|\))|;\s*true\s*$|continue-on-error:\s*true"
+                            r"|(pytest|verify|terraform|openspec|gitleaks|guard)[^|]*\|\|\s*echo\b")
 LOOSE_STATUS = re.compile(r"assert.*status_code\s+in\b.*\b5\d\d\b")
 
 
@@ -28,12 +37,11 @@ def count_tests(text):
             len(re.findall(r"^\s*(?:self\.)?assert", text, re.M)))
 
 
-def violations(base, allow_protected):
+def violations(base, allowed=()):
     changed = git("diff", "--name-only", "--no-renames", base).splitlines()
     untracked = git("ls-files", "--others", "--exclude-standard").splitlines()
-    found = []
-    if not allow_protected:
-        found += [f"protected file changed: {p}" for p in changed + untracked if p.startswith(PROTECTED)]
+    found = [("protected", f"protected file changed: {p}") for p in changed + untracked
+             if p.startswith(PROTECTED) or p.rsplit("/", 1)[-1] in PROTECTED_NAMES]
 
     # Compare totals over all test files, so moving a test is not reported
     def totals(paths, read):
@@ -51,7 +59,7 @@ def violations(base, allow_protected):
     after = totals(git("ls-files", "-co", "--exclude-standard").splitlines(), read_now)
     for label, old, new in zip(("tests", "assertions"), before, after):
         if new < old:
-            found.append(f"{label} decreased: {old} -> {new}")
+            found.append(("count", f"{label} decreased: {old} -> {new}"))
 
     added, path = [], ""
     for line in git("diff", "--no-renames", "-U0", base).splitlines():
@@ -62,24 +70,27 @@ def violations(base, allow_protected):
     added += [(p, line) for p in untracked for line in read_now(p).splitlines()]
     for path, line in added:
         # These two contain the patterns as data; both are PROTECTED, so edits are still reported
-        if path in ("scripts/guard.py", "tests/test_harness.py"):
+        if path in ("scripts/guard.py", "tests/test_harness.py", ".claude/hooks/guard.py"):
             continue
         if path.startswith("tests/") and SKIP.search(line):
-            found.append(f"test skipped: {path}: {line.strip()}")
+            found.append(("skip", f"test skipped: {path}: {line.strip()}"))
         if path.startswith("tests/") and LOOSE_STATUS.search(line):
-            found.append(f"server error accepted: {path}: {line.strip()}")
+            found.append(("status", f"server error accepted: {path}: {line.strip()}"))
         if path.endswith((".sh", ".yml", ".yaml", "Makefile")) and IGNORE_FAILURE.search(line):
-            found.append(f"failure ignored: {path}: {line.strip()}")
-    return found
+            found.append(("ignore", f"failure ignored: {path}: {line.strip()}"))
+        if "gitleaks:allow" in line and path != "scripts/guard.py":
+            found.append(("ignore", f"secret scan suppressed: {path}"))
+    return [message for kind, message in found if kind not in allowed]
 
 
 def main(argv):
-    args = [a for a in argv if a != "--allow-protected"]
+    args = [a for a in argv if not a.startswith("--allow=")]
+    allowed = [kind for a in argv if a.startswith("--allow=") for kind in a[len("--allow="):].split(",")]
     if len(args) != 1 or args[0].startswith("-"):
         print(__doc__, file=sys.stderr)
         return 2
     try:
-        found = violations(args[0], "--allow-protected" in argv)
+        found = violations(args[0], allowed)
     except subprocess.CalledProcessError as error:
         print(error.stderr, file=sys.stderr)
         return 2

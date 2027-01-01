@@ -32,8 +32,8 @@ jobs:
     - name: Terraform
       run: scripts/verify.sh terraform
 
-    - name: Specs
-      run: scripts/verify.sh spec
+    - name: Syntax and specs
+      run: scripts/verify.sh fast
 
     - name: Secret scan
       run: docker run --rm -v "$PWD":/repo zricethezav/gitleaks:v8.28.0 git --redact /repo

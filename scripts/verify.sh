@@ -6,12 +6,13 @@
 # Results are also written to .agent-runs/verify.json (verify-<target>.json for a partial run)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+[ "$#" -le 1 ] || { echo "only one target is accepted" >&2; exit 2; }
 target="${1:-all}"
 limits=(--cpus "${VERIFY_CPUS:-2}" --memory "${VERIFY_MEMORY:-1g}" --pids-limit 512)
 limit_seconds="${VERIFY_TIMEOUT:-600}"
 
 case "$target" in
-  all) checks=(python terraform spec secrets) ;;
+  all) checks=(syntax python terraform spec secrets) ;;
   fast) checks=(syntax spec) ;;
   python|terraform|spec|secrets) checks=("$target") ;;
   *) echo "unknown target: $target" >&2; exit 2 ;;
@@ -25,7 +26,7 @@ repo_tar() {
     | while IFS= read -r -d '' f; do
         case "${f##*/}" in
           .env.example) ;;
-          .env|.env.*|*.pem|*.key|*.p12|*.pfx|*.tfstate*|*.tfvars|kubeconfig|.netrc|id_rsa|id_ed25519|id_ecdsa|credentials.json|secrets.yaml|secrets.yml) continue ;;
+          .env|.env.*|*.pem|*.key|*.p12|*.pfx|*.tfstate*|*.tfvars|tfplan|*.tfplan|kubeconfig|.netrc|id_rsa|id_ed25519|id_ecdsa|credentials.json|secrets.yaml|secrets.yml) continue ;;
         esac
         if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi
       done \
@@ -35,7 +36,7 @@ repo_tar() {
 check_syntax() {
   for f in scripts/*.sh; do bash -n "$f"; done
   sh -n docker-entrypoint.sh
-  git ls-files -co --exclude-standard '*.py' | python3 -c '
+  git ls-files -co --exclude-standard '*.py' | python3 -I -c '
 import ast, sys
 for path in sys.stdin.read().splitlines():
     try:
@@ -44,13 +45,19 @@ for path in sys.stdin.read().splitlines():
         pass'
 }
 
+docker_ready() {
+  docker info >/dev/null 2>&1 || { echo "SKIPPED: Docker is not available"; return "$SKIPPED"; }
+}
+
 check_python() {
+  docker_ready || return "$SKIPPED"
   docker build -q -t sample-verify:local -f scripts/Dockerfile.verify . >/dev/null
   repo_tar | docker run --rm -i "${limits[@]}" --network none -e PYTHONDONTWRITEBYTECODE=1 sample-verify:local \
-    sh -c "mkdir /tmp/w && tar -xf - -C /tmp/w && cd /tmp/w && timeout $limit_seconds python -m pytest tests/ -q -p no:cacheprovider"
+    sh -c "mkdir /tmp/w && tar -xf - -C /tmp/w && cd /tmp/w && timeout $limit_seconds python -m pytest tests/ -q -c /dev/null --rootdir=. -p no:cacheprovider"
 }
 
 check_terraform() {
+  docker_ready || return "$SKIPPED"
   repo_tar | docker run --rm -i "${limits[@]}" -v sample-verify-tf-plugins:/plugins \
     -e TF_PLUGIN_CACHE_DIR=/plugins -e CHECKPOINT_DISABLE=1 --entrypoint sh hashicorp/terraform:1.14 -c "
     mkdir /w && tar -xf - -C /w && cd /w/terraform && timeout $limit_seconds sh -ec '
@@ -108,7 +115,7 @@ for check in "${checks[@]}"; do
   esac
 done
 
-python3 - "$target" "$status" "$(git rev-parse HEAD)" "${results[@]}" > "$report" <<'PY'
+python3 -I - "$target" "$status" "$(git rev-parse HEAD)" "${results[@]}" > "$report" <<'PY'
 import json, sys
 target, status, sha, *results = sys.argv[1:]
 print(json.dumps({

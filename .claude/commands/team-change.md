@@ -9,16 +9,19 @@ argument-hint: <やりたい変更>
 
 ## 手順
 
-1. `spec-planner` に OpenSpec の change を作らせ、内容をユーザーに示して承認を待つ。
-2. 承認後、開始時の状態を `.agent-runs/<change>/state.json` に記録する: `base`(`git rev-parse HEAD`)、`spec_hash`(change ディレクトリのハッシュ)、`round`(0)、`failures`([])、`started_at`。
-3. `tasks.md` に沿って `app-engineer` と `iac-engineer` に順に依頼する。
-4. **検証はあなたが実行する**(担当には全体の検証を任せない)。
+1. 開始条件を確認する: `git status --porcelain` が空であること。空でなければユーザーに確認する。開始時の `base`(`git rev-parse HEAD`)を控える。
+2. `spec-planner` に OpenSpec の change を作らせ、内容をユーザーに示して承認を待つ。
+3. 承認後、`.agent-runs/state.json` に `change`、`base`、`spec_hash`、`round`(0)、`failures`([])、`started_at` を記録する。`spec_hash` は次の出力:
+   `find openspec/changes/<name> -type f ! -name tasks.md | sort | xargs cat | shasum -a 256`
+4. `tasks.md` に沿って `app-engineer` と `iac-engineer` に順に依頼する。
+5. **検証はあなたが実行する**(担当には全体の検証を任せない)。
    - `scripts/verify.sh`
-   - `git show <base>:scripts/guard.py | python3 - <base>`
-5. 両方が成功したら `security-reviewer` に仕様と差分だけを渡す(実装者の説明は渡さない)。結果は `pass` か `block`。`block` は再現条件と `ファイル:行` がある High 以上に限る。
-6. 失敗か `block` なら担当に差し戻して `round` を増やし、4 に戻る。
-7. `docs-writer` に文書を更新させ、4 をもう一度実行する。
-8. `openspec archive <name>` の可否をユーザーに確認する。
+   - `src="$(git show <base>:scripts/guard.py)" && python3 -I -c "$src" <base>` (出力に `guard: pass` があること。`git show` が失敗したら検査は未実施)
+   - `spec_hash` を計算し直して、記録と同じこと
+6. すべて成功したら `security-reviewer` に仕様と `git diff <base>`、未追跡ファイルの一覧を渡す(実装者の説明は渡さない)。結果は `pass` か `block`。`block` は再現条件と `ファイル:行` がある High 以上に限る。
+7. 失敗か `block` なら担当に差し戻して `round` を増やし、5 に戻る。
+8. `docs-writer` に文書を更新させ、5 をもう一度実行する。
+9. `openspec archive <name>` の可否をユーザーに確認する。
 
 ## 停止条件(どれか1つで止まる)
 
@@ -32,6 +35,6 @@ argument-hint: <やりたい変更>
 
 ## 守ること
 
-- 完了と言えるのは、verify が終了コード0、guard が0、レビューが `pass` のときだけ。終了コード2は「未完」。
-- guard が保護ファイルの変更を指摘し、それが今回の依頼そのものなら、ユーザーの承認を得てから `--allow-protected` を付ける。
+- 完了と言えるのは、verify が終了コード0、guard が `guard: pass`、レビューが `pass` のときだけ。終了コード2は「未完」。
+- guard の指摘が今回の依頼どおりの変更なら、指摘の種類ごとにユーザーの承認を得てから `--allow=protected,count` のように付ける。種類: `protected`、`count`、`skip`、`status`、`ignore`。
 - コンテナは同時に1つ。`apply` / `destroy` / `push` はユーザーの承認なしに実行しない。

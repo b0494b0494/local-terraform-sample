@@ -33,6 +33,8 @@
 - Terraform の state には秘密情報が平文で入る
 - `docs/` と `Makefile` などの日本語の一部が `?` に化けている
 
+- ログイン制限は接続元アドレスで数える。NAT や Ingress の背後では全員が同じ接続元になり、1人の失敗で同じ利用者名がロックされる(信頼するプロキシの設定は未実装)
+- アプリは平文 HTTP。`app_service_type` を `ClusterIP` 以外にする場合は TLS を前に置く
 - `enable_network_policies=true` では LoadBalancer 経由の外部アクセスが遮断される(`kubectl port-forward` か Ingress を使う)
 - マージ後のレビューで見つかった不具合のうち Phase 0 は修正済み。残りは `openspec/changes/agent-harness-loop/` を参照
 

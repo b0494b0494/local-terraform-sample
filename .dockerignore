@@ -4,6 +4,8 @@
 **/*.key
 **/*.tfstate*
 **/*.tfvars
+**/tfplan
+**/*.tfplan
 **/.terraform
 **/__pycache__
 .git
