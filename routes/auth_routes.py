@@ -6,9 +6,8 @@ from typing import Tuple
 from flask import Response
 import logging
 
-# Import auth functions - will be updated after auth_pkg is created
-# For now, we'll import from auth module
-import auth
+import auth_pkg as auth
+from auth_pkg import require_auth, API_KEYS
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +47,7 @@ def login() -> Tuple[Response, int]:
         logger.error(f"Login error: {e}")
         return jsonify({
             'status': 'error',
-            'message': str(e)
+            'message': 'Internal server error'
         }), 500
 
 

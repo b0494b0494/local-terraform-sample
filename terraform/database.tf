@@ -16,7 +16,7 @@ resource "kubernetes_deployment" "postgresql" {
   }
 
   spec {
-    replicas = 1  # Database is typically single instance
+    replicas = 1 # Database is typically single instance
 
     selector {
       match_labels = {
@@ -39,7 +39,7 @@ resource "kubernetes_deployment" "postgresql" {
 
           port {
             container_port = 5432
-            name          = "postgresql"
+            name           = "postgresql"
           }
 
           env {
@@ -155,6 +155,9 @@ resource "kubernetes_persistent_volume_claim" "postgresql_data" {
     }
   }
 
+  # Use the cluster default StorageClass; do not block apply waiting for the first consumer
+  wait_until_bound = false
+
   spec {
     access_modes = ["ReadWriteOnce"]
 
@@ -163,8 +166,6 @@ resource "kubernetes_persistent_volume_claim" "postgresql_data" {
         storage = var.database_storage_size
       }
     }
-
-    storage_class_name = kubernetes_storage_class.local_storage.metadata[0].name
   }
 }
 
@@ -182,9 +183,9 @@ resource "kubernetes_secret" "database_credentials" {
   }
 
   data = {
-    username = base64encode(var.database_user)
-    password = base64encode(var.database_password)
-    database = base64encode(var.database_name)
+    username = var.database_user
+    password = local.database_password
+    database = var.database_name
   }
 
   type = "Opaque"

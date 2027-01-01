@@ -1,0 +1,10 @@
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.tfstate*
+**/*.tfvars
+**/.terraform
+**/__pycache__
+.git
+.claude

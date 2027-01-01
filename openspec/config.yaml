@@ -1,0 +1,12 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  学習用の Terraform / Kubernetes サンプル。成果物は日本語で書き、要件文は SHALL / MUST を使う。
+  作業上の制約は AGENTS.md に従う。
+
+rules:
+  proposal:
+    - 破壊的変更は **BREAKING** と明記する
+  tasks:
+    - 担当(app-engineer / iac-engineer / docs-writer)ごとに分ける

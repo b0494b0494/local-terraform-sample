@@ -9,7 +9,7 @@ import logging
 import time
 
 from app import metrics, database, cache, config
-from auth_pkg import set_db_pool, rate_limit
+from auth_pkg import set_db_pool
 
 # Logging Configuration
 logging.basicConfig(
@@ -40,24 +40,6 @@ cache_response = cache.cache_response
 
 # Register blueprints
 from routes import health, cache as cache_routes, metrics as metrics_routes, db, auth_routes, protected
-from auth_pkg import rate_limit
-
-# Health endpoints - register blueprint
-# Apply decorators to root endpoint
-from app import cache as app_cache
-health.health_bp.route('/')(
-    app_cache.cache_response(ttl=60)(
-        rate_limit(max_requests=100, window_seconds=60)(
-            health.hello
-        )
-    )
-)
-# Apply cache to info endpoint
-health.health_bp.route('/info')(
-    app_cache.cache_response(ttl=300)(
-        health.info
-    )
-)
 app.register_blueprint(health.health_bp)
 
 app.register_blueprint(cache_routes.cache_bp)

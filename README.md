@@ -8,7 +8,19 @@ A simple sample application for practicing Terraform and Kubernetes in a local e
 - Terraform >= 1.0
 - Kubernetes (Minikube/kind/k3d) + kubectl
 
+## Agentic workflow
+
+エージェントで作業するときは [AGENTS.md](AGENTS.md) と [docs/AGENTIC_WORKFLOW.md](docs/AGENTIC_WORKFLOW.md) を参照。仕様は `openspec/`、監査結果は [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md)。検証は `scripts/verify.sh`。
+
 ## Quick Start
+
+ログインを使う場合は、起動前に環境変数を設定する(値は自分で決める)。
+
+```bash
+export JWT_SECRET="$(openssl rand -hex 32)"
+export DEMO_ADMIN_PASSWORD=YOUR_ADMIN_PASSWORD
+export DEMO_USER_PASSWORD=YOUR_USER_PASSWORD
+```
 
 ### 1. Start the App (Easiest Way)
 
@@ -44,6 +56,7 @@ eval $(minikube docker-env)
 docker build -t sample-app:latest .
 
 # Deploy with Terraform
+cd terraform
 terraform init
 terraform apply
 

@@ -98,14 +98,9 @@ def test_cache_stats_endpoint():
 
 
 def test_cache_clear_endpoint():
-    """Test cache clear endpoint"""
+    """Cache clear requires authentication"""
     response = client.post("/cache/clear")
-    # Should return 200 even if cache is not configured
-    assert response.status_code in [200, 500]
-    if response.status_code == 200:
-        data = response.json()
-        assert "status" in data
-        assert data["framework"] == "FastAPI/ASGI"
+    assert response.status_code in [401, 403]
 
 
 def test_root_with_caching():
@@ -121,7 +116,7 @@ def test_login_endpoint():
     """Test login endpoint"""
     response = client.post("/auth/login", json={
         "username": "admin",
-        "password": "admin123"
+        "password": os.environ["DEMO_ADMIN_PASSWORD"]
     })
     # Should return 200 with token or 401 if demo users not initialized
     assert response.status_code in [200, 401, 500]
@@ -134,7 +129,7 @@ def test_login_endpoint():
 def test_validate_endpoint_no_token():
     """Test validate endpoint without token"""
     response = client.get("/auth/validate")
-    assert response.status_code == 403  # FastAPI security returns 403
+    assert response.status_code in [401, 403]  # depends on FastAPI version
 
 
 def test_api_key_test_no_key():

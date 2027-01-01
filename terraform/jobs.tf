@@ -13,8 +13,8 @@ resource "kubernetes_job" "cleanup_logs" {
     name      = "${var.app_name}-cleanup-logs"
     namespace = kubernetes_namespace.sample_app.metadata[0].name
     labels = {
-      app     = var.app_name
-      env     = var.environment
+      app      = var.app_name
+      env      = var.environment
       job-type = "cleanup"
     }
   }
@@ -26,14 +26,14 @@ resource "kubernetes_job" "cleanup_logs" {
     template {
       metadata {
         labels = {
-          app     = var.app_name
-          env     = var.environment
+          app      = var.app_name
+          env      = var.environment
           job-type = "cleanup"
         }
       }
 
       spec {
-        restart_policy = "OnFailure"  # Retry on failure, but don't restart on success
+        restart_policy = "OnFailure" # Retry on failure, but don't restart on success
 
         container {
           name  = "cleanup"
@@ -74,15 +74,15 @@ resource "kubernetes_job" "cleanup_logs" {
 
 # CronJob: Daily log rotation
 # Runs every day at 2 AM to rotate logs
-resource "kubernetes_cron_job" "daily_log_rotation" {
+resource "kubernetes_cron_job_v1" "daily_log_rotation" {
   count = var.enable_cronjobs ? 1 : 0
 
   metadata {
     name      = "${var.app_name}-daily-log-rotation"
     namespace = kubernetes_namespace.sample_app.metadata[0].name
     labels = {
-      app     = var.app_name
-      env     = var.environment
+      app      = var.app_name
+      env      = var.environment
       job-type = "maintenance"
     }
   }
@@ -93,21 +93,21 @@ resource "kubernetes_cron_job" "daily_log_rotation" {
     schedule = var.cronjob_schedule
 
     # Time zone (optional, defaults to controller timezone)
-    time_zone = "UTC"
+    timezone = "UTC"
 
     # How many successful and failed jobs to keep
     successful_jobs_history_limit = 3
-    failed_jobs_history_limit    = 1
+    failed_jobs_history_limit     = 1
 
     # Starting deadline: Job must start within this time after scheduled time
-    starting_deadline_seconds = 300  # 5 minutes
+    starting_deadline_seconds = 300 # 5 minutes
 
     # Job template (what to run)
     job_template {
       metadata {
         labels = {
-          app     = var.app_name
-          env     = var.environment
+          app      = var.app_name
+          env      = var.environment
           job-type = "maintenance"
         }
       }
@@ -119,8 +119,8 @@ resource "kubernetes_cron_job" "daily_log_rotation" {
         template {
           metadata {
             labels = {
-              app     = var.app_name
-              env     = var.environment
+              app      = var.app_name
+              env      = var.environment
               job-type = "maintenance"
             }
           }
@@ -170,34 +170,34 @@ resource "kubernetes_cron_job" "daily_log_rotation" {
 
 # CronJob: Health check report
 # Runs every hour to generate a health check report
-resource "kubernetes_cron_job" "health_check_report" {
+resource "kubernetes_cron_job_v1" "health_check_report" {
   count = var.enable_cronjobs ? 1 : 0
 
   metadata {
     name      = "${var.app_name}-health-check-report"
     namespace = kubernetes_namespace.sample_app.metadata[0].name
     labels = {
-      app     = var.app_name
-      env     = var.environment
+      app      = var.app_name
+      env      = var.environment
       job-type = "monitoring"
     }
   }
 
   spec {
     # Run every hour at minute 0
-    schedule = "0 * * * *"  # Every hour
-    time_zone = "UTC"
+    schedule = "0 * * * *" # Every hour
+    timezone = "UTC"
 
     successful_jobs_history_limit = 2
-    failed_jobs_history_limit    = 1
+    failed_jobs_history_limit     = 1
 
-    starting_deadline_seconds = 600  # 10 minutes
+    starting_deadline_seconds = 600 # 10 minutes
 
     job_template {
       metadata {
         labels = {
-          app     = var.app_name
-          env     = var.environment
+          app      = var.app_name
+          env      = var.environment
           job-type = "monitoring"
         }
       }
@@ -208,8 +208,8 @@ resource "kubernetes_cron_job" "health_check_report" {
         template {
           metadata {
             labels = {
-              app     = var.app_name
-              env     = var.environment
+              app      = var.app_name
+              env      = var.environment
               job-type = "monitoring"
             }
           }

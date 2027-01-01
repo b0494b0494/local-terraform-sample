@@ -31,7 +31,7 @@ resource "kubernetes_role" "app_role" {
   # Permissions for the application
   rule {
     api_groups = [""]
-    resources  = ["configmaps", "secrets"]
+    resources  = ["configmaps"]
     verbs      = ["get", "list"]
   }
 

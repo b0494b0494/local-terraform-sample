@@ -1,7 +1,7 @@
 # Ingress for external access
 # Enable with: terraform apply -var="enable_ingress=true"
 
-resource "kubernetes_ingress" "sample_app" {
+resource "kubernetes_ingress_v1" "sample_app" {
   count = var.enable_ingress ? 1 : 0
 
   metadata {
@@ -30,9 +30,9 @@ resource "kubernetes_ingress" "sample_app" {
 
           backend {
             service {
-              name = kubernetes_service.sample_app.metadata[0].name
+              name = var.enable_blue_green ? kubernetes_service.app_main[0].metadata[0].name : kubernetes_service.sample_app[0].metadata[0].name
               port {
-                number = 80
+                number = var.enable_blue_green ? 8080 : 80
               }
             }
           }

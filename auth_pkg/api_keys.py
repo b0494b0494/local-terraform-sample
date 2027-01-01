@@ -32,6 +32,7 @@ def store_api_key_in_db(api_key: str, user: str, roles: Optional[List[str]] = No
     if not _db_pool:
         return False
     
+    conn = None
     try:
         conn = _db_pool.getconn()
         if not conn:
@@ -60,6 +61,7 @@ def get_api_key_from_db(api_key: str) -> Optional[Dict[str, Any]]:
     if not _db_pool:
         return None
     
+    conn = None
     try:
         conn = _db_pool.getconn()
         if not conn:
@@ -97,6 +99,7 @@ def update_api_key_last_used(api_key: str) -> bool:
     if not _db_pool:
         return False
     
+    conn = None
     try:
         conn = _db_pool.getconn()
         if not conn:
@@ -159,9 +162,9 @@ def validate_api_key(api_key: str) -> Optional[Dict[str, Any]]:
         if key_data and key_data.get('is_active'):
             # Check expiration
             if key_data.get('expires_at'):
-                expires_at = datetime.fromisoformat(key_data['expires_at'].replace('Z', '+00:00'))
+                expires_at = key_data['expires_at']  # psycopg2 returns datetime
                 if datetime.utcnow().replace(tzinfo=expires_at.tzinfo) > expires_at:
-                    logger.warning(f"API key expired: {api_key[:10]}...")
+                    logger.warning(f"API key expired for user: {key_data['user']}")
                     return None
             
             # Update last used timestamp

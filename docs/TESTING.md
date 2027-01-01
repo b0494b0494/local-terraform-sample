@@ -1,3 +1,5 @@
+> `/cache/clear` requires an admin token (`Authorization: Bearer ...`). Run all checks with `scripts/verify.sh`.
+
 # Testing Guide
 
 This guide explains how to test the various features implemented in this project.

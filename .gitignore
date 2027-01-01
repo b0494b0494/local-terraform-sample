@@ -48,3 +48,7 @@ docker-compose.override.yml
 # ??????
 *.log
 logs/
+
+# Agent tooling (local only)
+.claude/settings.local.json
+.claude/.cc-writes/

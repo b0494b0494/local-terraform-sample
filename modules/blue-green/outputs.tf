@@ -17,7 +17,7 @@ output "environment" {
 
 output "version" {
   description = "Application version"
-  value       = var.version
+  value       = var.app_version
 }
 
 output "selector_labels" {

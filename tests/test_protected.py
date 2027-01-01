@@ -28,13 +28,13 @@ class TestProtectedEndpoints(unittest.TestCase):
         self.app = app.test_client()
         self.app.testing = True
 
-    def get_auth_token(self, username='admin', password='admin123'):
+    def get_auth_token(self, username='admin', password=None):
         """Helper to get authentication token"""
         response = self.app.post(
             '/auth/login',
             data=json.dumps({
                 'username': username,
-                'password': password
+                'password': password or os.environ['DEMO_ADMIN_PASSWORD']
             }),
             content_type='application/json'
         )
@@ -68,7 +68,7 @@ class TestProtectedEndpoints(unittest.TestCase):
 
     def test_admin_with_user_token(self):
         """Test admin endpoint with user token (should fail)"""
-        token = self.get_auth_token('user', 'user123')
+        token = self.get_auth_token('user', os.environ['DEMO_USER_PASSWORD'])
         self.assertIsNotNone(token)
 
         response = self.app.get(
@@ -79,7 +79,7 @@ class TestProtectedEndpoints(unittest.TestCase):
 
     def test_admin_with_admin_token(self):
         """Test admin endpoint with admin token"""
-        token = self.get_auth_token('admin', 'admin123')
+        token = self.get_auth_token('admin')
         self.assertIsNotNone(token)
 
         response = self.app.get(

@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Documentation placeholder and Kubernetes Secret key names (not values)"
+regexes = ['''"token": "eyJ[A-Za-z0-9_-]+\.\.\."''', '''"demo_(admin|user)_password"''']
+regexTarget = "line"

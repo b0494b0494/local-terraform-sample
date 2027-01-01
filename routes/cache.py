@@ -7,6 +7,7 @@ from flask import Response
 import logging
 
 from app import cache
+from auth_pkg import require_auth
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +23,7 @@ def cache_stats() -> Tuple[Response, int]:
 
 
 @cache_bp.route('/cache/clear', methods=['POST'])
+@require_auth(jwt_required=True, roles=['admin'])
 def cache_clear() -> Tuple[Response, int]:
     """Clear cache endpoint"""
     if cache.redis_client is None:

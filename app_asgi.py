@@ -45,6 +45,16 @@ cache_client = cache.redis_client
 security = HTTPBearer()
 
 
+def require_admin(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
+    """Require a valid JWT that carries the admin role"""
+    payload = jwt.verify_jwt_token(credentials.credentials)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    if "admin" not in payload.get("roles", []):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return payload
+
+
 @app.get("/")
 async def root(request: Request):
     """Root endpoint - FastAPI version"""
@@ -191,7 +201,7 @@ async def db_status():
                     status_code=500,
                     content={
                         "status": "error",
-                        "message": str(e),
+                        "message": "Internal server error",
                         "framework": "FastAPI/ASGI"
                     }
                 )
@@ -210,7 +220,7 @@ async def db_status():
             status_code=503,
             content={
                 "status": "error",
-                "message": str(e),
+                "message": "Internal server error",
                 "framework": "FastAPI/ASGI"
             }
         )
@@ -232,14 +242,14 @@ async def cache_stats():
             status_code=500,
             content={
                 "status": "error",
-                "message": str(e),
+                "message": "Internal server error",
                 "framework": "FastAPI/ASGI"
             }
         )
 
 
 @app.post("/cache/clear")
-async def cache_clear():
+async def cache_clear(_admin: dict = Depends(require_admin)):
     """Clear cache endpoint - FastAPI version"""
     try:
         cleared = cache.clear_cache()
@@ -254,7 +264,7 @@ async def cache_clear():
             status_code=500,
             content={
                 "status": "error",
-                "message": str(e),
+                "message": "Internal server error",
                 "framework": "FastAPI/ASGI"
             }
         )
@@ -297,7 +307,7 @@ async def login(request: Request):
         logger.error(f"Login error: {e}")
         raise HTTPException(
             status_code=500,
-            detail=str(e)
+            detail="Internal server error"
         )
 
 
@@ -346,13 +356,8 @@ async def list_api_keys(credentials: HTTPAuthorizationCredentials = Depends(secu
         if "admin" not in user_roles:
             raise HTTPException(status_code=403, detail="Admin access required")
         
-        # Get all API keys
+        # Keys issued by this process
         all_keys = api_keys.API_KEYS.copy()
-        if db_pool:
-            # Also get from database if configured
-            db_keys = api_keys.get_all_api_keys_from_db()
-            if db_keys:
-                all_keys.update(db_keys)
         
         # Format response
         keys_list = []
@@ -376,7 +381,7 @@ async def list_api_keys(credentials: HTTPAuthorizationCredentials = Depends(secu
         logger.error(f"API keys list error: {e}")
         raise HTTPException(
             status_code=500,
-            detail=str(e)
+            detail="Internal server error"
         )
 
 
@@ -386,14 +391,10 @@ async def api_key_test(x_api_key: Optional[str] = Header(None)):
     if not x_api_key:
         raise HTTPException(status_code=401, detail="API key required")
     
-    # Verify API key
-    key_info = api_keys.get_api_key_from_db(x_api_key) if db_pool else api_keys.API_KEYS.get(x_api_key)
+    # Verify API key (checks is_active and expiry)
+    key_info = api_keys.validate_api_key(x_api_key)
     
     if key_info:
-        # Update last used
-        if db_pool:
-            api_keys.update_api_key_last_used(x_api_key)
-        
         return {
             "status": "success",
             "authenticated": True,
@@ -417,7 +418,7 @@ async def get_metrics():
         logger.error(f"Metrics error: {e}")
         raise HTTPException(
             status_code=500,
-            detail=str(e)
+            detail="Internal server error"
         )
 
 
@@ -435,7 +436,7 @@ async def get_traces():
         logger.error(f"Traces error: {e}")
         raise HTTPException(
             status_code=500,
-            detail=str(e)
+            detail="Internal server error"
         )
 
 
@@ -453,7 +454,7 @@ async def get_apm_stats():
         logger.error(f"APM stats error: {e}")
         raise HTTPException(
             status_code=500,
-            detail=str(e)
+            detail="Internal server error"
         )
 
 

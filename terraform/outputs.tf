@@ -40,7 +40,7 @@ output "hpa_enabled" {
 
 output "hpa_name" {
   description = "HPA name (if enabled)"
-  value       = var.enable_hpa ? kubernetes_horizontal_pod_autoscaler.sample_app[0].metadata[0].name : null
+  value       = var.enable_hpa ? kubernetes_horizontal_pod_autoscaler_v2.sample_app[0].metadata[0].name : null
 }
 
 output "storage_enabled" {
@@ -95,7 +95,7 @@ output "loki_enabled" {
 
 output "loki_service" {
   description = "Loki service name (if enabled)"
-  value       = var.enable_loki ? kubernetes_service.loki[0].metadata[0].name : null
+  value       = null # Loki itself is not managed by this configuration
 }
 
 output "network_policies_enabled" {

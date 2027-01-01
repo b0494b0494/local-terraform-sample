@@ -14,7 +14,7 @@ resource "kubernetes_deployment" "redis" {
   }
 
   spec {
-    replicas = 1  # Redis is typically single instance for cache
+    replicas = 1 # Redis is typically single instance for cache
 
     selector {
       match_labels = {
@@ -37,7 +37,7 @@ resource "kubernetes_deployment" "redis" {
 
           port {
             container_port = 6379
-            name          = "redis"
+            name           = "redis"
           }
 
           resources {
@@ -73,7 +73,7 @@ resource "kubernetes_deployment" "redis" {
 
 resource "kubernetes_service" "redis" {
   count = var.enable_redis ? 1 : 0
-  
+
   metadata {
     name      = "${var.app_name}-redis"
     namespace = kubernetes_namespace.sample_app.metadata[0].name
@@ -101,7 +101,7 @@ resource "kubernetes_service" "redis" {
 # Persistent Volume Claim for Redis data
 resource "kubernetes_persistent_volume_claim" "redis_data" {
   count = var.enable_redis ? 1 : 0
-  
+
   metadata {
     name      = "${var.app_name}-redis-data"
     namespace = kubernetes_namespace.sample_app.metadata[0].name
@@ -111,6 +111,9 @@ resource "kubernetes_persistent_volume_claim" "redis_data" {
     }
   }
 
+  # Use the cluster default StorageClass; do not block apply waiting for the first consumer
+  wait_until_bound = false
+
   spec {
     access_modes = ["ReadWriteOnce"]
 
@@ -119,7 +122,5 @@ resource "kubernetes_persistent_volume_claim" "redis_data" {
         storage = var.redis_storage_size
       }
     }
-
-    storage_class_name = kubernetes_storage_class.local_storage.metadata[0].name
   }
 }

@@ -10,10 +10,11 @@ RUN useradd -m -u 1000 appuser
 
 # ????????????root????????
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip setuptools \
+    && pip install --no-cache-dir -r requirements.txt
 
 # Copy application files
-COPY app.py .
+COPY app.py wsgi.py ./
 COPY app_asgi.py .
 COPY llm_app.py .
 COPY migration.py .
@@ -29,4 +30,4 @@ EXPOSE 8080
 
 # Use Gunicorn for production (WSGI server)
 # For development, use: python app.py
-CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "4", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "app:app"]
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "4", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "wsgi:app"]

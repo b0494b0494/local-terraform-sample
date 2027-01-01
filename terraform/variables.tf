@@ -147,7 +147,7 @@ variable "redis_storage_size" {
 variable "enable_network_policies" {
   description = "Enable Network Policies for pod-to-pod communication control"
   type        = bool
-  default     = false  # Note: Requires CNI plugin that supports Network Policies (e.g., Calico, Cilium)
+  default     = false # Note: Requires CNI plugin that supports Network Policies (e.g., Calico, Cilium)
 }
 
 # Jobs and CronJobs Variables
@@ -166,7 +166,7 @@ variable "enable_cronjobs" {
 variable "cronjob_schedule" {
   description = "Cron schedule for daily log rotation (default: daily at 2 AM)"
   type        = string
-  default     = "0 2 * * *"  # Format: minute hour day month weekday
+  default     = "0 2 * * *" # Format: minute hour day month weekday
 }
 
 # Database Variables
@@ -189,9 +189,9 @@ variable "database_user" {
 }
 
 variable "database_password" {
-  description = "PostgreSQL database password (WARNING: For demo only, use secrets in production)"
+  description = "PostgreSQL database password (random when unset)"
   type        = string
-  default     = "demo_password_123"
+  default     = null # generated when not set
   sensitive   = true
 }
 
@@ -236,4 +236,18 @@ variable "app_image_tag" {
   description = "Container image tag for deployment"
   type        = string
   default     = "latest"
+}
+
+variable "demo_admin_password" {
+  description = "Password for the demo admin user; empty disables the user"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "demo_user_password" {
+  description = "Password for the demo user; empty disables the user"
+  type        = string
+  default     = ""
+  sensitive   = true
 }

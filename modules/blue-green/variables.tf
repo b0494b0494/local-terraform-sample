@@ -30,7 +30,7 @@ variable "environment" {
   }
 }
 
-variable "version" {
+variable "app_version" {
   description = "Application version"
   type        = string
   default     = "1.0.0"
@@ -75,4 +75,9 @@ variable "labels" {
   description = "Additional labels"
   type        = map(string)
   default     = {}
+}
+
+variable "secret_name" {
+  description = "Secret that holds jwt_secret"
+  type        = string
 }
