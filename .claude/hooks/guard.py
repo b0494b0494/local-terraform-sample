@@ -23,7 +23,11 @@ HARMLESS = [
     r"\bcp\s+(-\w+\s+)*\S*\.env\.example\s+\S*\.env\b",
     r"\bdocker[ -]compose\s+--env-file[ =]\S+\s+(up|down|build|ps|stop)\b",
     r"\bgit\s+check-ignore\b[^;&|\n]*",
-    r"\bfind\b(?![^;&\n]*(-exec|\|))[^;&\n]*",
+    # only a find that is the whole command: "cat $(find ...)" reads the file
+    r"^\s*find\b(?![^;&|\n`]*(-exec|\$\())[^;&|\n`]*$",
+    # writing or applying a saved plan (apply still asks for confirmation)
+    r"-out[= ]\S*tfplan\b",
+    r"(?<=\bapply )\S*tfplan\b",
 ]
 
 START = r"(?:^|[;&|(\n]\s*)"
@@ -61,7 +65,7 @@ CONFIRM = {
 }
 MOUNT = (
     r"(?:\s-v|--volume)[ =]+[\"']?([^:\s\"',]+)[\"']?:",
-    r"--mount[ =]+[\"']?[^\s\"']*?(?:src|source)=([^,\s\"']+)",
+    r"--mount[ =]+[\"']?[^\s\"']*?(?:src|source)=[\"']?([^,\s\"']+)",
 )
 
 
