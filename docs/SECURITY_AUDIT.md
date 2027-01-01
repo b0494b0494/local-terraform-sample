@@ -22,8 +22,9 @@
 ## 残課題
 
 - API キーが平文で DB に保存される。メモリ上のキーはワーカーごとに別。ログインのたびに増える
-- `/auth/login` に試行回数の制限がない。レート制限はプロセス内のみ
-- `/traces`、`/apm/stats`、`/metrics` は認証なし
+- ログイン失敗の制限とレート制限はプロセス内のみ(ワーカーやレプリカごとに別)
+- `/traces`、`/apm/stats`、`/metrics` は認証なし。`/traces` にはユーザー名が含まれ、`/info` は内部の接続先を返す
+- LLM アプリの `/traces` と `/logs` は認証なし(学習用)
 - Redis は認証なし。Kubernetes では NetworkPolicy も既定で無効
 - Flask の応答キャッシュは実際には保存されない。直す場合、`/info` はクライアント情報を含むためキャッシュしないこと
 - Helm chart は `JWT_SECRET` がなく、DB 用 Secret も定義していない

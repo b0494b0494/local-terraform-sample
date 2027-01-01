@@ -12,7 +12,7 @@ import time
 from typing import Optional
 
 from app import config, database, cache, metrics
-from auth_pkg import users, jwt, api_keys, decorators
+from auth_pkg import users, jwt, api_keys, decorators, throttle
 
 # Logging Configuration
 logging.basicConfig(
@@ -274,9 +274,12 @@ async def cache_clear(_admin: dict = Depends(require_admin)):
 async def login(request: Request):
     """Login endpoint - FastAPI version"""
     try:
+        client_host = request.client.host if request.client else "unknown"
         body = await request.json()
         username = body.get("username", "")
         password = body.get("password", "")
+        if throttle.is_blocked(client_host, username):
+            raise HTTPException(status_code=429, detail="Too many failed logins")
         
         # Authenticate user
         user_data = users.authenticate_user(username, password)
@@ -297,6 +300,7 @@ async def login(request: Request):
                 "framework": "FastAPI/ASGI"
             }
         else:
+            throttle.record_failure(client_host, username)
             raise HTTPException(
                 status_code=401,
                 detail="Invalid credentials"

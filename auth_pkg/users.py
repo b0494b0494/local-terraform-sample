@@ -26,6 +26,8 @@ def get_user(username: str) -> Optional[Dict[str, Any]]:
 
 def authenticate_user(username: str, password: str) -> Optional[Dict[str, Any]]:
     """Authenticate a user with username and password"""
+    if not isinstance(username, str) or not isinstance(password, str):
+        return None
     user = get_user(username)
     if not user:
         return None

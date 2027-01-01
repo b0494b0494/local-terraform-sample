@@ -1,67 +1,120 @@
 #!/usr/bin/env bash
 # Verify the repository inside resource-limited containers. Never applies anything.
-# Usage: scripts/verify.sh [all|python|terraform|spec|secrets]
+# Usage: scripts/verify.sh [all|fast|python|terraform|spec|secrets]
+#   fast = syntax and spec checks only, no Docker
 # Exit: 0 = every requested check ran and passed, 1 = failure, 2 = bad usage or a check was skipped
+# Results are also written to .agent-runs/verify.json (verify-<target>.json for a partial run)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 target="${1:-all}"
+limits=(--cpus "${VERIFY_CPUS:-2}" --memory "${VERIFY_MEMORY:-1g}" --pids-limit 512)
+limit_seconds="${VERIFY_TIMEOUT:-600}"
+
 case "$target" in
-  all|python|terraform|spec|secrets) ;;
+  all) checks=(python terraform spec secrets) ;;
+  fast) checks=(syntax spec) ;;
+  python|terraform|spec|secrets) checks=("$target") ;;
   *) echo "unknown target: $target" >&2; exit 2 ;;
 esac
-skipped=0
-limits=(--cpus "${VERIFY_CPUS:-2}" --memory "${VERIFY_MEMORY:-1g}")
-want() { [ "$target" = all ] || [ "$target" = "$1" ]; }
 
-if want python; then
-  echo "== python tests (container)"
-  docker run --rm "${limits[@]}" -v "$PWD":/src:ro -w /src -e PYTHONDONTWRITEBYTECODE=1 python:3.12-slim \
-    sh -c 'pip install -q --root-user-action=ignore -r requirements-dev.txt && python -m pytest tests/ -q -p no:cacheprovider'
-fi
+SKIPPED=77
 
-if want terraform; then
-  echo "== terraform validate / fmt (container)"
-  docker run --rm "${limits[@]}" -v "$PWD":/src:ro -e CHECKPOINT_DISABLE=1 --entrypoint sh hashicorp/terraform:1.14 -c '
-    set -e
-    mkdir /w && cp -r /src/terraform /src/modules /w/ && cd /w/terraform
-    rm -rf .terraform ./*.tfstate* ./*.tfvars
-    terraform init -backend=false -input=false >/dev/null
-    terraform validate
-    terraform fmt -check -recursive . && terraform fmt -check -recursive ../modules
-    # validate misses errors in conditional resources, so plan both modes (no kubeconfig, no cluster)
-    for blue_green in false true; do
-      terraform plan -input=false -var="enable_blue_green=$blue_green" -var=enable_database=true \
-        -var=enable_ingress=true -var=enable_network_policies=true -var=enable_prometheus=true \
-        -var=enable_grafana=true -var=enable_jobs=true -var=enable_cronjobs=true >/tmp/plan.log 2>&1 \
-        || { cat /tmp/plan.log; exit 1; }
-      terraform plan -input=false -var="enable_blue_green=$blue_green" >/tmp/plan.log 2>&1 \
-        || { cat /tmp/plan.log; exit 1; }
-      echo "plan ok (enable_blue_green=$blue_green)"
-    done'
-fi
+# Only files that Git does not ignore are sent to containers, so local secrets stay out.
+repo_tar() {
+  git ls-files -z -co --exclude-standard \
+    | while IFS= read -r -d '' f; do
+        case "${f##*/}" in
+          .env.example) ;;
+          .env|.env.*|*.pem|*.key|*.p12|*.pfx|*.tfstate*|*.tfvars|kubeconfig|.netrc|id_rsa|id_ed25519|id_ecdsa|credentials.json|secrets.yaml|secrets.yml) continue ;;
+        esac
+        if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi
+      done \
+    | COPYFILE_DISABLE=1 tar --null -T - -cf -
+}
 
-if want spec; then
-  echo "== openspec validate"
-  if command -v openspec >/dev/null; then
-    OPENSPEC_TELEMETRY=0 openspec validate --all --strict
-  else
-    echo "SKIPPED: openspec is not installed"
-    skipped=1
-  fi
-fi
+check_syntax() {
+  for f in scripts/*.sh; do bash -n "$f"; done
+  sh -n docker-entrypoint.sh
+  git ls-files -co --exclude-standard '*.py' | python3 -c '
+import ast, sys
+for path in sys.stdin.read().splitlines():
+    try:
+        ast.parse(open(path, encoding="utf-8").read(), path)
+    except FileNotFoundError:
+        pass'
+}
 
-if want secrets; then
-  echo "== secret scan"
-  if command -v gitleaks >/dev/null; then
-    gitleaks git --redact --no-banner .
-    gitleaks dir --redact --no-banner .
-  else
-    echo "SKIPPED: gitleaks is not installed"
-    skipped=1
-  fi
-fi
-if [ "$skipped" -ne 0 ]; then
-  echo "verify: incomplete (some checks were skipped)"
-  exit 2
-fi
-echo "verify: passed"
+check_python() {
+  docker build -q -t sample-verify:local -f scripts/Dockerfile.verify . >/dev/null
+  repo_tar | docker run --rm -i "${limits[@]}" --network none -e PYTHONDONTWRITEBYTECODE=1 sample-verify:local \
+    sh -c "mkdir /tmp/w && tar -xf - -C /tmp/w && cd /tmp/w && timeout $limit_seconds python -m pytest tests/ -q -p no:cacheprovider"
+}
+
+check_terraform() {
+  repo_tar | docker run --rm -i "${limits[@]}" -v sample-verify-tf-plugins:/plugins \
+    -e TF_PLUGIN_CACHE_DIR=/plugins -e CHECKPOINT_DISABLE=1 --entrypoint sh hashicorp/terraform:1.14 -c "
+    mkdir /w && tar -xf - -C /w && cd /w/terraform && timeout $limit_seconds sh -ec '
+      terraform init -backend=false -input=false >/dev/null
+      terraform validate
+      terraform fmt -check -recursive .
+      terraform fmt -check -recursive ../modules
+      # validate misses errors in conditional resources, so plan both modes (no kubeconfig, no cluster)
+      for blue_green in false true; do
+        for features in true false; do
+          terraform plan -input=false -var=enable_blue_green=\$blue_green -var=enable_database=\$features \
+            -var=enable_ingress=\$features -var=enable_network_policies=\$features -var=enable_prometheus=\$features \
+            -var=enable_grafana=\$features -var=enable_jobs=\$features -var=enable_cronjobs=\$features \
+            >/tmp/plan.log 2>&1 || { cat /tmp/plan.log; exit 1; }
+        done
+        echo \"plan ok (enable_blue_green=\$blue_green)\"
+      done'"
+}
+
+check_spec() {
+  command -v openspec >/dev/null || { echo "SKIPPED: openspec is not installed"; return "$SKIPPED"; }
+  OPENSPEC_TELEMETRY=0 openspec validate --all --strict
+}
+
+check_secrets() {
+  command -v gitleaks >/dev/null || { echo "SKIPPED: gitleaks is not installed"; return "$SKIPPED"; }
+  gitleaks git --redact --no-banner .
+  # Scan only what Git does not ignore; local .env or state files are left alone
+  local tree
+  tree="$(mktemp -d)"
+  # expand now: "tree" is out of scope when the trap runs
+  trap "rm -rf '$tree'" EXIT
+  git ls-files -z -co --exclude-standard \
+    | while IFS= read -r -d '' f; do if [ -f "$f" ]; then printf '%s\0' "$f"; fi; done \
+    | COPYFILE_DISABLE=1 tar --null -T - -cf - | tar -xf - -C "$tree"
+  gitleaks dir --redact --no-banner "$tree"
+}
+
+results=()
+status=0
+mkdir -p .agent-runs
+report=.agent-runs/verify.json
+[ "$target" = all ] || report=".agent-runs/verify-$target.json"  # a partial run is not a full result
+rm -f "$report"  # never leave a stale result behind
+for check in "${checks[@]}"; do
+  echo "== $check"
+  set +e
+  ( set -e; "check_$check" )
+  rc=$?
+  set -e
+  case "$rc" in
+    0) results+=("$check=pass") ;;
+    "$SKIPPED") results+=("$check=skip"); [ "$status" -eq 1 ] || status=2 ;;
+    *) results+=("$check=fail"); status=1 ;;
+  esac
+done
+
+python3 - "$target" "$status" "$(git rev-parse HEAD)" "${results[@]}" > "$report" <<'PY'
+import json, sys
+target, status, sha, *results = sys.argv[1:]
+print(json.dumps({
+    "target": target, "exit_code": int(status), "head": sha,
+    "checks": dict(r.split("=", 1) for r in results),
+}, indent=2))
+PY
+echo "verify: ${results[*]} (exit $status)"
+exit "$status"

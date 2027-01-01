@@ -19,7 +19,9 @@ This repository is set up for coding agents (Claude Code and other tools that re
 | Multi-agent flow: spec, implement, review, verify | `/team-change <request>` |
 | Skills (spec-driven change, security audit, Terraform check, blue-green) | `.agents/skills/` (linked from `.claude/skills/`) |
 | Specifications and change proposals (OpenSpec) | `openspec/` |
-| Guardrails (denied secret reads, confirmation before apply/destroy/push) | `.claude/settings.json` |
+| Guardrails (permissions and hooks: no secret reads, confirmation before apply/destroy/push) | `.claude/settings.json`, `.claude/hooks/` |
+| Check that tests were not weakened | `scripts/guard.py` |
+| Evaluation tasks for the workflow | [evals/](evals/README.md) |
 
 Details (in Japanese): [docs/AGENTIC_WORKFLOW.md](docs/AGENTIC_WORKFLOW.md). Audit results and open issues: [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md).
 
@@ -27,11 +29,12 @@ Details (in Japanese): [docs/AGENTIC_WORKFLOW.md](docs/AGENTIC_WORKFLOW.md). Aud
 
 ```bash
 make verify                        # everything
+scripts/verify.sh fast             # syntax and specs only, no Docker
 scripts/verify.sh terraform        # one target: python | terraform | spec | secrets
 VERIFY_CPUS=1 VERIFY_MEMORY=512m scripts/verify.sh python
 ```
 
-Tests and Terraform checks run in containers (default: 2 CPUs, 1 GB). Nothing is applied to a cluster. The `spec` and `secrets` checks need `openspec` and `gitleaks` on the host and print `SKIPPED` without them. Exit code: 0 passed, 1 failed, 2 incomplete (a check was skipped) or unknown target.
+Tests and Terraform checks run in containers (default: 2 CPUs, 1 GB) that receive only files Git does not ignore. Nothing is applied to a cluster. The `spec` and `secrets` checks need `openspec` and `gitleaks` on the host and print `SKIPPED` without them. Exit code: 0 passed, 1 failed, 2 incomplete (a check was skipped) or unknown target.
 
 ## Quick Start
 

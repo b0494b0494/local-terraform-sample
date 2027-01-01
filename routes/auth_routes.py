@@ -7,7 +7,7 @@ from flask import Response
 import logging
 
 import auth_pkg as auth
-from auth_pkg import require_auth, API_KEYS
+from auth_pkg import require_auth, API_KEYS, throttle
 
 logger = logging.getLogger(__name__)
 
@@ -18,9 +18,14 @@ auth_routes_bp = Blueprint('auth_routes', __name__)
 def login() -> Tuple[Response, int]:
     """Login endpoint - returns JWT token"""
     try:
-        data = request.json or {}
+        client = request.remote_addr or 'unknown'
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            data = {}
         username = data.get('username', '')
         password = data.get('password', '')
+        if throttle.is_blocked(client, username):
+            return jsonify({'status': 'error', 'message': 'Too many failed logins'}), 429
         
         # Authenticate user with hashed password verification
         user_data = auth.authenticate_user(username, password)
@@ -39,6 +44,7 @@ def login() -> Tuple[Response, int]:
                 'expires_in': auth.JWT_EXPIRATION_HOURS * 3600
             }), 200
         else:
+            throttle.record_failure(client, username)
             return jsonify({
                 'status': 'error',
                 'message': 'Invalid credentials'

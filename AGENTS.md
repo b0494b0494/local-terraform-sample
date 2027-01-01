@@ -7,7 +7,7 @@ Terraform + Kubernetes をローカルで練習するためのサンプル。Fla
 1. 挙動・セキュリティ・インフラ構成を変える前に、`openspec/specs/` を読む。
 2. 変更は `openspec/changes/<name>/` に proposal / design / tasks / 差分仕様として書く(`/openspec-propose`)。誤字修正など挙動が変わらないものは不要。
 3. 実装する(`/openspec-apply-change`)。
-4. `scripts/verify.sh` を通す。
+4. `scripts/verify.sh` を通す(終了コード 0 が合格、2 は未完)。同じ失敗が2回続くか、修正が2回を超えたら、止まって報告する。テストを弱めて通さない。
 5. 完了したら `/openspec-archive-change` で仕様に反映する。
 
 役割分担とコマンドは `docs/AGENTIC_WORKFLOW.md`。
@@ -24,7 +24,8 @@ Terraform + Kubernetes をローカルで練習するためのサンプル。Fla
 ## よく使うコマンド
 
 ```bash
-scripts/verify.sh            # テスト・仕様・Terraform・秘密情報の検査
+scripts/verify.sh            # テスト・仕様・Terraform・秘密情報の検査(結果は .agent-runs/verify.json)
+scripts/verify.sh fast       # 構文と仕様だけ(Docker 不要)
 docker compose up -d --build # ローカル起動(ログインには DEMO_ADMIN_PASSWORD が必要)
 ```
 

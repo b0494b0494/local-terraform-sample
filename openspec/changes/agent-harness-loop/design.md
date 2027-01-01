@@ -17,7 +17,7 @@
 - **合否は機械で決める。** `verify.sh` は 0=合格、1=失敗、2=未完(未実施・不明な引数)。結果は `.agent-runs/<change>/verify.json`。
 - **検証は取りまとめ役が直列に実行する。** 並列はレビューなど読み取りだけ。負荷を抑え、途中状態の衝突を避ける。
 - **停止条件(初期値)。** 修正2回、同じ失敗署名が2回で即停止、全体45分、サブエージェント起動10回。実測して調整する。
-- **不正検出は base 版の `scripts/guard.sh` で行う。** テスト数の減少、assert の緩和、skip や `|| true` の追加、保護対象(`openspec/`、`verify.sh`、`guard.sh`、`.claude/`、`AGENTS.md`)の変更を検出する。
+- **不正検出は base 版の `scripts/guard.py` で行う。** テスト数の減少、assert の緩和、skip や `|| true` の追加、保護対象(`openspec/`、`verify.sh`、`guard.py`、`.claude/`、`AGENTS.md`)の変更を検出する。
 - **hook は補助。** 文字列照合は回避できる。実クラスタを守る本命は、エージェントに kubeconfig を渡さないこと。
 - **Stop hook は verify が速くなってから入れる。** 遅い検査を毎回走らせると作業が止まる。
 - **同じ要件の実装が複数ある箇所は検査で揃える。** 通常 / Blue-Green / Helm / 静的マニフェストのずれはレビュー頼みにしない。

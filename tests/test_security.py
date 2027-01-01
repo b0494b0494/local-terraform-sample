@@ -81,3 +81,53 @@ def test_metrics_do_not_echo_unknown_paths():
     flask_client.get('/no-such"path%0Ainjected')
     body = flask_client.get("/metrics").get_data(as_text=True)
     assert "no-such" not in body and 'path="other"' in body
+
+
+@pytest.mark.parametrize("post", [
+    lambda body: flask_client.post("/auth/login", json=body).status_code,
+    lambda body: asgi_client.post("/auth/login", json=body).status_code,
+], ids=["flask", "asgi"])
+def test_repeated_failed_logins_are_throttled(post):
+    from auth_pkg import throttle
+
+    throttle.reset()
+    try:
+        wrong = {"username": "admin", "password": "wrong"}
+        assert [post(wrong) for _ in range(throttle.MAX_FAILURES)] == [401] * throttle.MAX_FAILURES
+        # blocked even with the right password
+        assert post({"username": "admin", "password": os.environ["DEMO_ADMIN_PASSWORD"]}) == 429
+    finally:
+        throttle.reset()
+
+
+@pytest.mark.parametrize("body", [{"username": {"a": 1}, "password": "x"}, {"username": "admin", "password": 123}])
+def test_non_string_credentials_are_rejected(body):
+    assert flask_client.post("/auth/login", json=body).status_code == 401
+    assert asgi_client.post("/auth/login", json=body).status_code == 401
+
+
+def test_one_locked_username_does_not_lock_out_others():
+    from auth_pkg import throttle
+
+    throttle.reset()
+    try:
+        for _ in range(throttle.MAX_FAILURES):
+            throttle.record_failure("10.0.0.1", "admin")
+        assert throttle.is_blocked("10.0.0.1", "admin")
+        assert not throttle.is_blocked("10.0.0.1", "user")
+        for i in range(throttle.MAX_CLIENT_FAILURES):
+            throttle.record_failure("10.0.0.2", f"guess{i}")
+        assert throttle.is_blocked("10.0.0.2", "user")
+    finally:
+        throttle.reset()
+
+
+def test_llm_app_metrics_ignore_client_paths_and_bad_bodies():
+    import llm_app
+
+    client = llm_app.app.test_client()
+    client.get('/nope"} injected 1')
+    assert "injected" not in client.get("/metrics").get_data(as_text=True)
+    assert client.post("/chat", data="not json", content_type="text/plain").status_code == 400
+    assert client.post("/chat", json={"message": ["a"]}).status_code == 400
+    assert client.post("/chat", json={"message": "x" * 70000}).status_code in (400, 413)

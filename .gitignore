@@ -11,6 +11,8 @@ terraform.tfvars
 .env
 .env.local
 .env.*.local
+.env.*
+!.env.example
 *.pem
 *.key
 *.crt
@@ -50,5 +52,6 @@ docker-compose.override.yml
 logs/
 
 # Agent tooling (local only)
+.agent-runs/
 .claude/settings.local.json
 .claude/.cc-writes/

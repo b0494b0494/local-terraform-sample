@@ -29,6 +29,9 @@ run:
 test:
 	python test_app.py
 
+test-asgi:
+	python -m pytest tests/test_asgi.py
+
 test-redis:
 	@echo "Testing Redis cache functionality..."
 	python tests/test_redis_cache.py

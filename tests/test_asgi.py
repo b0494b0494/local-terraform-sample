@@ -67,34 +67,34 @@ def test_nonexistent_endpoint():
 
 
 def test_db_status_endpoint():
-    """Test database status endpoint"""
+    """Without a database the status is reported, not an error"""
     response = client.get("/db/status")
-    # Should return either 200 (connected) or status indicating not configured
-    assert response.status_code in [200, 503]
+    assert response.status_code == 200
     data = response.json()
-    assert "status" in data
+    assert data["status"] == "not_configured"
     assert data["framework"] == "FastAPI/ASGI"
+
 
 
 def test_ready_with_db_check():
-    """Test ready endpoint includes database check"""
+    """Ready endpoint reports the database state"""
     response = client.get("/ready")
-    assert response.status_code in [200, 503]
+    assert response.status_code == 200
     data = response.json()
-    assert "status" in data
-    assert "database_connected" in data
+    assert data["status"] == "ready"
+    assert data["database_connected"] is False
     assert data["framework"] == "FastAPI/ASGI"
 
 
+
 def test_cache_stats_endpoint():
-    """Test cache stats endpoint"""
+    """Cache stats answer even when Redis is not available"""
     response = client.get("/cache/stats")
-    # Should return 200 even if cache is not configured
-    assert response.status_code in [200, 500]
-    if response.status_code == 200:
-        data = response.json()
-        assert "status" in data
-        assert data["framework"] == "FastAPI/ASGI"
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["framework"] == "FastAPI/ASGI"
+
 
 
 def test_cache_clear_endpoint():
@@ -118,12 +118,11 @@ def test_login_endpoint():
         "username": "admin",
         "password": os.environ["DEMO_ADMIN_PASSWORD"]
     })
-    # Should return 200 with token or 401 if demo users not initialized
-    assert response.status_code in [200, 401, 500]
-    if response.status_code == 200:
-        data = response.json()
-        assert "status" in data
-        assert data.get("framework") == "FastAPI/ASGI"
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["framework"] == "FastAPI/ASGI"
+
 
 
 def test_validate_endpoint_no_token():

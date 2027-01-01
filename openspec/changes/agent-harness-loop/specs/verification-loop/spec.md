@@ -6,6 +6,13 @@ Verification SHALL exit 0 only when every requested check ran and passed.
 - **WHEN** the target name is unknown or a required tool is missing
 - **THEN** the exit code is 2
 
+### Requirement: Failures are not reported as skips
+A tool failure of any exit code SHALL be reported as a failure; only a missing tool counts as skipped.
+
+#### Scenario: Test collection error
+- **WHEN** the test runner exits with code 2
+- **THEN** verification exits 1
+
 ### Requirement: Bounded retries
 The change loop SHALL stop after two repair rounds, or when the same failure appears twice, and report to the human.
 

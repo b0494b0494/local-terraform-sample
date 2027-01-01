@@ -6,7 +6,7 @@ description: 依存パッケージ・アプリ・コンテナ・Terraform/Kubern
 ## 自動検査
 ```bash
 scripts/verify.sh
-docker run --rm --cpus 1 --memory 512m -v "$PWD":/src:ro -w /src python:3.12-slim sh -c 'pip install -q pip-audit && pip-audit -r requirements.txt'
+docker run --rm -i --cpus 1 --memory 512m python:3.11-slim sh -c 'pip install -q pip-audit && pip-audit -r /dev/stdin' < requirements.txt
 gitleaks git --redact .
 ```
 Trivy を使う場合は、2026年3月の侵害(CVE-2026-33634)があったため、版とコミット SHA を固定する。

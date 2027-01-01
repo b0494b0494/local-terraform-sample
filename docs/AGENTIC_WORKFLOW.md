@@ -18,15 +18,14 @@
 ```
 /team-change <要求>
   spec-planner → [人が承認]
-  → app-engineer / iac-engineer(ファイルが重ならなければ並列)
-  → security-reviewer + test-verifier(並列)
-  → 失敗は差し戻し(2回まで)
-  → docs-writer → [人が承認] → openspec archive
+  → app-engineer → iac-engineer
+  → verify + guard(取りまとめ役が実行)
+  → security-reviewer
+  → 失敗は差し戻し(2回まで。同じ失敗が2回で停止)
+  → docs-writer → 再検証 → [人が承認] → openspec archive
 ```
 
-小さな変更はサブエージェントを使わず、1つのセッションで進めてよい。並列にするとトークンと Docker の負荷が増える。
-
-`tools` の制限はファイル編集ツールを外すだけで、Bash からの書き込みは防げない。レビュー担当の「変更しない」は指示による約束なので、差分を確認すること。
+停止条件の全文は `.claude/commands/team-change.md`。回数や時間の上限は指示であり、機械では強制していない。
 
 ## スキル(`.agents/skills/`、`.claude/skills/` はリンク)
 
@@ -38,14 +37,28 @@
 
 ## ガードレール
 
-`.claude/settings.json` で、秘密情報ファイルの読み取りを禁止し、`apply` / `destroy` / `delete` / `push` などは確認を求める。コマンドの書き方を変えると一致しないことがあるため、これだけに頼らない。
+| 仕組み | 内容 |
+|---|---|
+| `.claude/settings.json` の権限 | 秘密ファイルの読み取り禁止。クラスタ変更・push・ハーネスの編集は確認 |
+| PreToolUse hook(`.claude/hooks/guard.py`) | コマンドとパスを調べて拒否または確認。入力を読めないときは拒否 |
+| Stop hook(`.claude/hooks/stop.py`) | 変更がある場合に `verify.sh fast` を実行し、失敗なら1回だけ差し戻す |
+| `scripts/guard.py` | テストの削除・スキップ・緩和、失敗の無視、保護ファイルの変更を検出 |
+
+どれも文字列の照合が中心で、回避できる(変数展開、別のスクリプト経由など)。guard は `assert True` への書き換えのような中身の弱体化は検出できないので、差分は人が見る。実クラスタを守るには、エージェントに kubeconfig や本物の認証情報を渡さないこと。
 
 ## 検証
 
 ```bash
 scripts/verify.sh                 # すべて
+scripts/verify.sh fast            # 構文と仕様だけ(Docker 不要)
 scripts/verify.sh terraform       # 個別: python / terraform / spec / secrets
 VERIFY_CPUS=1 VERIFY_MEMORY=512m scripts/verify.sh python
 ```
 
-テストと Terraform はコンテナで順番に実行する(既定は 2 CPU / 1GB)。OpenSpec と gitleaks はホストにあれば使い、なければ SKIPPED と表示する。終了コードは 0=合格、1=失敗、2=未実施あり・引数の誤り。
+- 終了コードは 0=合格、1=失敗、2=未実施あり・引数の誤り。結果は `.agent-runs/verify.json`。
+- コンテナには Git が無視するファイルを渡さない。テストはネットワークなしで動く。
+- OpenSpec と gitleaks はホストのものを使い、なければ SKIPPED になる。
+
+## 評価
+
+定義やスキルを変えたら [evals/](../evals/README.md) を実行する。
