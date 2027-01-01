@@ -1,0 +1,5 @@
+# Test image with dependencies preinstalled, so that tests can run with --network none.
+FROM python:3.11-slim
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt requirements-dev.txt /deps/
+RUN pip install --no-cache-dir --root-user-action=ignore -r /deps/requirements-dev.txt

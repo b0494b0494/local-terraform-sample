@@ -11,6 +11,8 @@
 
 ## Capabilities
 ### New Capabilities
+- `service-exposure`: アプリを既定でクラスタ外に公開しない
+- `login-protection`: ログイン試行の制限
 - `agent-harness`: エージェントが動く環境の制約
 - `verification-loop`: 合否判定と反復の停止条件
 

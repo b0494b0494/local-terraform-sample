@@ -1,13 +1,19 @@
 {
   "permissions": {
     "deny": [
-      "Read(./.env)",
-      "Read(./.env.local)",
+      "Read(./**/.env)",
+      "Read(./**/.env.local)",
+      "Read(./**/.env.*.local)",
+      "Read(./**/.env.development)",
+      "Read(./**/.env.staging)",
+      "Read(./**/.env.production)",
       "Read(./**/*.pem)",
       "Read(./**/*.key)",
       "Read(./**/*.tfstate)",
       "Read(./**/*.tfstate.backup)",
       "Read(./**/*.tfvars)",
+      "Read(./**/kubeconfig)",
+      "Read(./**/credentials.json)",
       "Read(~/.kube/**)"
     ],
     "ask": [
@@ -15,17 +21,54 @@
       "Bash(terraform destroy:*)",
       "Bash(terraform -chdir=terraform apply:*)",
       "Bash(terraform -chdir=terraform destroy:*)",
+      "Bash(terraform output -json:*)",
+      "Bash(terraform state:*)",
       "Bash(kubectl apply:*)",
       "Bash(kubectl delete:*)",
+      "Bash(kubectl patch:*)",
+      "Bash(kubectl scale:*)",
+      "Bash(kubectl exec:*)",
       "Bash(helm install:*)",
       "Bash(helm upgrade:*)",
       "Bash(helm uninstall:*)",
       "Bash(make terraform-apply:*)",
       "Bash(make terraform-destroy:*)",
+      "Bash(make k8s-deploy-manifest:*)",
+      "Bash(make k8s-delete-manifest:*)",
       "Bash(make clean:*)",
       "Bash(scripts/blue-green-switch.sh:*)",
       "Bash(scripts/blue-green-rollback.sh:*)",
-      "Bash(git push:*)"
+      "Bash(./scripts/blue-green-switch.sh:*)",
+      "Bash(./scripts/blue-green-rollback.sh:*)",
+      "Bash(git push:*)",
+      "Edit(./.claude/**)",
+      "Edit(./scripts/verify.sh)",
+      "Edit(./scripts/guard.py)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|Write|NotebookEdit|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop.py\"",
+            "timeout": 90
+          }
+        ]
+      }
     ]
   }
 }

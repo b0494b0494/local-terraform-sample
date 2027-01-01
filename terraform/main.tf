@@ -536,6 +536,6 @@ resource "kubernetes_service" "sample_app" {
       target_port = 8080
     }
 
-    type = "LoadBalancer"
+    type = var.app_service_type
   }
 }

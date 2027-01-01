@@ -4,13 +4,14 @@ LLM???????????????????????
 ???????????API????????????????????
 """
 from flask import Flask, jsonify, request
+from werkzeug.exceptions import HTTPException
 import os
 import logging
 import json
 import time
 import uuid
 from datetime import datetime
-from collections import defaultdict
+from collections import defaultdict, deque
 from functools import wraps
 
 # Logging Configuration
@@ -22,6 +23,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
+app.config['MAX_CONTENT_LENGTH'] = 64 * 1024
 
 # Configuration from ConfigMap (set as environment variables)
 APP_NAME = os.getenv('APP_NAME', 'llm-app')
@@ -37,7 +39,7 @@ metrics = {
 }
 
 # Distributed tracing storage (OpenTelemetry-style)
-traces = []
+traces = deque(maxlen=1000)
 
 def log_structured(level, message, **kwargs):
     """????????"""
@@ -109,7 +111,9 @@ def trace_span(operation_name: str):
 def before_request():
     """?????????????????"""
     request.start_time = time.time()
-    metrics['requests_total'][request.path] += 1
+    # Count by route rule: a raw path is client-controlled and unbounded
+    route = request.url_rule.rule if request.url_rule else 'other'
+    metrics['requests_total'][route] += 1
 
 @app.after_request
 def after_request(response):
@@ -148,10 +152,10 @@ def hello() -> 'flask.Response':
 def chat(trace_id: str) -> 'flask.Response':
     """LLM chat completion API endpoint"""
     try:
-        data = request.get_json()
-        user_message = data.get('message', '')
+        data = request.get_json(silent=True)
+        user_message = data.get('message', '') if isinstance(data, dict) else ''
         
-        if not user_message:
+        if not isinstance(user_message, str) or not user_message:
             log_structured('WARN', 'Empty message received', trace_id=trace_id)
             return jsonify({'error': 'message is required'}), 400
         
@@ -173,6 +177,8 @@ def chat(trace_id: str) -> 'flask.Response':
             'timestamp': datetime.utcnow().isoformat()
         })
     
+    except HTTPException:
+        raise  # keep 413 and friends instead of turning them into 500
     except Exception as e:
         log_structured('ERROR', 'Chat request failed',
                       trace_id=trace_id, error=str(e))
@@ -208,7 +214,7 @@ def get_traces():
     """????????????"""
     log_structured('INFO', 'Traces endpoint accessed')
     return jsonify({
-        'traces': traces[-50:],  # Last 50 traces
+        'traces': list(traces)[-50:],  # Last 50 traces
         'total': len(traces)
     })
 
